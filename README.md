@@ -1,33 +1,24 @@
-### Hi! 👋 I'm Rio.
+<!-- Rendered by scripts/generate_assets.py (Asah Warm Ivory + Royal Cobalt Glassmorphism + 3D Isometric Assets).
+     Spacing is baked into the SVGs so rows align with exact 12px gutters; keep this block free of blank lines
+     and keep cards on the same row on a single line with no spaces between them. -->
+<div align="center">
+<a href="https://anzabook.my.id"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/hero-light.svg" /><img src="./assets/hero-light.svg" width="100%" alt="Rio Sudrajat — Full-Stack and AI Engineer based in Indonesia, building production web products, multi-LLM co-pilots, and Solana DePIN protocols." /></picture></a><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/RioSudrajat/RioSudrajat/assets-3d/cards-live/heatmap-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/RioSudrajat/RioSudrajat/assets-3d/cards-live/heatmap-light.svg" /><img src="https://raw.githubusercontent.com/RioSudrajat/RioSudrajat/assets-3d/cards-live/heatmap-light.svg" width="100%" alt="Every day, in blue — Rio Sudrajat's GitHub contribution heatmap, refreshed daily via GitHub Actions" /></picture><br>
+<a href="https://github.com/RioSudrajat?tab=repositories"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/RioSudrajat/RioSudrajat/assets-3d/cards-live/tile-shipped-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/RioSudrajat/RioSudrajat/assets-3d/cards-live/tile-shipped-light.svg" /><img src="https://raw.githubusercontent.com/RioSudrajat/RioSudrajat/assets-3d/cards-live/tile-shipped-light.svg" width="33.333%" alt="SHIPPED: 480+ commits across production TypeScript, Go, and Python systems in the last 12 months." /></picture></a><a href="https://github.com/RioSudrajat/AnzaBook"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/tile-flagship-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/tile-flagship-light.svg" /><img src="./assets/tile-flagship-light.svg" width="33.333%" alt="FLAGSHIP: 167 spots on AnzaBook — 5-layer forensic DRM and Indonesian literacy map for STACK 2026." /></picture></a><a href="https://github.com/RioSudrajat/Clarafin"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/tile-systems-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/tile-systems-light.svg" /><img src="./assets/tile-systems-light.svg" width="33.333%" alt="AI &amp; WEB3: 4 core shipped systems spanning multi-LLM co-pilots, Solana 3D digital twins, and EV DePIN." /></picture></a><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="./assets/title-work-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/title-work-light.svg" /><img src="./assets/title-work-light.svg" width="100%" alt="Selected work" /></picture><br>
+<a href="https://github.com/RioSudrajat/AnzaBook"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/card-anzabook-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/card-anzabook-light.svg" /><img src="./assets/card-anzabook-light.svg" width="50%" alt="AnzaBook — Digital publishing and literacy platform with 5-layer forensic DRM, atomic RSVP, and 167 Indonesian reading spots live at anzabook.my.id" /></picture></a><a href="https://github.com/RioSudrajat/Clarafin"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/card-clarafin-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/card-clarafin-light.svg" /><img src="./assets/card-clarafin-light.svg" width="50%" alt="Clarafin &amp; Clarafin AI — Personal finance suite in Go, Flutter, and Xendit QRIS escrow paired with a multi-LLM co-pilot" /></picture></a><br>
+<a href="https://github.com/RioSudrajat/NOC-ID"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/card-nocid-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/card-nocid-light.svg" /><img src="./assets/card-nocid-light.svg" width="50%" alt="NOC-ID — Verifiable vehicle identity network and 3D digital twin on Solana using Metaplex cNFTs and signed workshop proofs" /></picture></a><a href="https://github.com/RioSudrajat/Nemesis-Protocol"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/card-nemesis-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/card-nemesis-light.svg" /><img src="./assets/card-nemesis-light.svg" width="50%" alt="Nemesis Protocol — Solana DePIN financing protocol for productive EV fleets with Four-Proof telemetry verification" /></picture></a><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="./assets/title-activity-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/title-activity-light.svg" /><img src="./assets/title-activity-light.svg" width="100%" alt="3D activity" /></picture><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/RioSudrajat/RioSudrajat/assets-3d/profile-3d-contrib/profile-asah-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/RioSudrajat/RioSudrajat/assets-3d/profile-3d-contrib/profile-asah-light.svg" /><img src="https://raw.githubusercontent.com/RioSudrajat/RioSudrajat/assets-3d/profile-3d-contrib/profile-asah-light.svg" width="100%" alt="Rio Sudrajat 3D isometric GitHub contribution skyline, refreshed daily via GitHub Actions" /></picture><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="./assets/title-stack-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/title-stack-light.svg" /><img src="./assets/title-stack-light.svg" width="100%" alt="Core stack" /></picture><br>
+<picture><source media="(prefers-color-scheme: dark)" srcset="./assets/stack-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./assets/stack-light.svg" /><img src="./assets/stack-light.svg" width="100%" alt="Core Engineering Stack across Full-Stack, AI &amp; ML, Systems &amp; Web3, and Infrastructure" /></picture>
+</div>
 
-An independent Software Engineer who loves to create and share projects about web and mobile technology! I've enjoyed JavaScript and make it the main language in creating a project.
-
-I'm currently active in contributing as Student of Asah at <a href="https://github.com/dicodingacademy">@dicodingacademy</a> as Machine Learning cohort.
-
-- 🔭 I’m currently Studying on <a href="https://github.com/dicodingacademy">@dicodingacademy</a>
-- 🌱 I’m currently learning about Machine Learning 
-- 💬 Feel free to ask me about Tech Development
-- 📫 How to reach me: riosudrajat77@gmail.com
-- ⚡ Fun fact: Write poetic
-
-### Tech Stack
-  <a href="#"><img align="left" alt="JavaScript" title="JavaScript" width="21px" src="https://upload.wikimedia.org/wikipedia/commons/9/99/Unofficial_JavaScript_logo_2.svg" /></a>
-  <a href="https://nodejs.org/"><img align="left" alt="NodeJS" title="NodeJS" width="21px" src="https://cdn-icons-png.flaticon.com/512/5968/5968322.png" /></a>
-  <a href="https://reactjs.org/"><img align="left" alt="React" title="React" width="21px" src="https://cdn.worldvectorlogo.com/logos/react-2.svg" /></a>
-  <a href="https://hapi.dev/"><img align="left" alt="Hapi" title="Hapi (NodeJS HTTP Framework)" width="21px" src="https://avatars.githubusercontent.com/u/3774533?s=200&v=4" /></a>
-  <a href="https://nextjs.org/"><img align="left" alt="Next" title="Next (React SSR Framework)" width="21px" src="https://iconape.com/wp-content/files/gm/82643/svg/next-js.svg" /></a>
-  <br>
-  <br>
-  
-### Github Statistic
-<p align="left">
-<a href="https://github.com/RioSudrajat">
-  <img height="180em" src="https://github-readme-stats-eight-theta.vercel.app/api?username=RioSudrajat&show_icons=true&theme=algolia&include_all_commits=true&count_private=true"/>
-  <img height="180em" src="https://github-readme-stats-eight-theta.vercel.app/api/top-langs/?username=RioSudrajat&layout=compact&langs_count=8&theme=algolia"/>
-</a>
+<p align="center">
+  <a href="https://anzabook.my.id">anzabook.my.id</a> &nbsp;/&nbsp;
+  <a href="https://www.linkedin.com/in/rio-sudrajat-7472a5287/">linkedin</a> &nbsp;/&nbsp;
+  <a href="mailto:riosudrajat77@gmail.com">email</a> &nbsp;/&nbsp;
+  <a href="https://www.instagram.com/rio_sudrajat7/">instagram</a> &nbsp;/&nbsp;
+  <a href="https://github.com/RioSudrajat/Streamlit-Clarafin">clarafin-ai</a> &nbsp;/&nbsp;
+  <a href="https://github.com/RioSudrajat/HalalChain">halalchain</a>
 </p>
-
-### Reach me on
-- <a href="https://linkedin.com/in/dimasmds/](https://www.linkedin.com/in/rio-sudrajat-7472a5287/">LinkedIn</a>
-- <a href="https://www.instagram.com/rio_sudrajat7/">Instagram</a>
-- riosudrajat77@gmail.com

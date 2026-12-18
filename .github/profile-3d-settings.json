@@ -1,0 +1,36 @@
+[
+  {
+    "type": "normal",
+    "fileName": "profile-asah-dark.svg",
+    "backgroundColor": "#111422",
+    "foregroundColor": "#faf5e8",
+    "strongColor": "#5b9aff",
+    "weakColor": "#8287a3",
+    "radarColor": "#0052d5",
+    "growingAnimation": true,
+    "contribColors": [
+      "#1d2236",
+      "#0d2b6b",
+      "#0042ad",
+      "#0052d5",
+      "#5b9aff"
+    ]
+  },
+  {
+    "type": "normal",
+    "fileName": "profile-asah-light.svg",
+    "backgroundColor": "#fff7e4",
+    "foregroundColor": "#1c1c2e",
+    "strongColor": "#0052d5",
+    "weakColor": "#72758e",
+    "radarColor": "#0052d5",
+    "growingAnimation": true,
+    "contribColors": [
+      "#efe5cd",
+      "#b7cffb",
+      "#5b9aff",
+      "#0052d5",
+      "#003694"
+    ]
+  }
+]
