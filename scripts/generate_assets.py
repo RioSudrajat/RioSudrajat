@@ -15,6 +15,8 @@ Run with `STATIC=1 python3 scripts/generate_assets.py` to freeze entrance animat
 from __future__ import annotations
 
 import base64
+import datetime
+import json
 import math
 import os
 from html import escape
@@ -23,6 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT / "assets"
 FONTS_DIR = ROOT / "fonts"
+DATA_FILE = ROOT / "data" / "contributions.json"
 
 COS30 = math.cos(math.radians(30))
 SIN30 = 0.5
@@ -108,6 +111,8 @@ THEMES = {
         "slab_ivory": ("#fffcf3", "#efe5cd", "#d8ccb0", "#ffffff"),
         "core_crystal": ("#6da2ff", "#0052d5", "#1c1c2e", "#eff6ff"),
         "wire_color": "#0052d5",
+        # Heatmap 6-level Asah Royal Cobalt ramp (empty -> peak)
+        "heatmap_ramp": ["#ebe2cc", "#c7dafd", "#8ab4fb", "#3b7dff", "#0052d5", "#003594"],
         # Three Editorial Pillar Tiles (Asah Signature Triad)
         "tile_1_bg": "#0052d5",
         "tile_1_orb": "#6da2ff",
@@ -168,6 +173,8 @@ THEMES = {
         "slab_ivory": ("#fff6e0", "#d8ccb0", "#a89d85", "#fffcf5"),
         "core_crystal": ("#7ab2ff", "#0052d5", "#1c2340", "#eff6ff"),
         "wire_color": "#5b9aff",
+        # Heatmap 6-level Midnight Asah Royal Cobalt ramp (empty -> peak)
+        "heatmap_ramp": ["#1e2338", "#0f2860", "#0b41a6", "#0052d5", "#4b8bff", "#8bb8ff"],
         # Three Editorial Pillar Tiles (Asah Midnight Triad)
         "tile_1_bg": "#0047bd",
         "tile_1_orb": "#6da2ff",
@@ -187,6 +194,7 @@ THEMES = {
 BASE_CSS = """
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{0%{opacity:0;transform:scale(.35)}70%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:none}}
 @keyframes floatTop{0%,100%{transform:translateY(0px)}50%{transform:translateY(-6px)}}
 @keyframes floatMid{0%,100%{transform:translateY(0px)}50%{transform:translateY(-4px)}}
 @keyframes floatCore{0%,100%{transform:translateY(0px)}50%{transform:translateY(-9px)}}
@@ -196,6 +204,7 @@ BASE_CSS = """
 @keyframes sheen{0%{transform:translateX(-280px) skewX(-20deg)}24%,100%{transform:translateX(460px) skewX(-20deg)}}
 .r{opacity:0;animation:rise .75s cubic-bezier(.2,.7,.2,1) both;transform-box:fill-box}
 .f{opacity:0;animation:fade .85s ease-out both}
+.p{opacity:0;transform-box:fill-box;transform-origin:center;animation:pop .38s ease-out both}
 .t-mid{animation:floatMid 5.8s ease-in-out infinite}
 .t-top{animation:floatTop 4.9s ease-in-out infinite}
 .t-core{animation:floatCore 4.3s ease-in-out infinite}
@@ -204,7 +213,7 @@ BASE_CSS = """
 .nu{transform-box:fill-box;animation:nudgeup 2.1s ease-in-out infinite}
 .sh{animation:sheen 6.5s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){
-  .r,.f,.t-mid,.t-top,.t-core,.t-mini,.n,.nu,.sh{animation:none!important;opacity:1!important;transform:none!important}
+  .r,.f,.p,.t-mid,.t-top,.t-core,.t-mini,.n,.nu,.sh{animation:none!important;opacity:1!important;transform:none!important}
   .sh{display:none}
 }
 """
@@ -337,7 +346,7 @@ def wrap_svg(
     tw, th = w + left + right, h + bottom
     css = font_css(fonts) + BASE_CSS
     if os.environ.get("STATIC"):
-        css += ".r,.f{animation:none!important;opacity:1!important;transform:none!important}.sh{display:none}"
+        css += ".r,.f,.p{animation:none!important;opacity:1!important;transform:none!important}.sh{display:none}"
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{tw:.3f}" height="{th}" '
         f'viewBox="0 0 {tw:.3f} {th}" role="img" aria-label="{escape(label)}">'
@@ -813,8 +822,106 @@ def generate_stack(mode: str) -> str:
     )
 
 
+def load_contributions() -> dict | None:
+    if not DATA_FILE.exists():
+        return None
+    return json.loads(DATA_FILE.read_text(encoding="utf-8"))
+
+
+def heatmap_bucket(day: dict) -> int:
+    c = int(day.get("count", 0))
+    if c <= 0:
+        return 0
+    if c <= 2:
+        return 1
+    if c <= 5:
+        return 2
+    if c <= 10:
+        return 3
+    if c <= 18:
+        return 4
+    return 5
+
+
+# ---- 6. EVERY DAY, IN BLUE — GLASSMORPHIC CONTRIBUTION HEATMAP (880 x 244) ----
+def generate_heatmap(data: dict, mode: str) -> str:
+    t = THEMES[mode]
+    ramp = t["heatmap_ramp"]
+    uid = f"heatmap-{mode}"
+    days = data["days"]
+    first = datetime.date.fromisoformat(days[0]["date"])
+    lead = (first.weekday() + 1) % 7  # Sunday = 0
+
+    cell, step, gy = 12, 15, 92
+    ncols = (len(days) + lead + 6) // 7
+    grid_w = ncols * step - (step - cell)
+    gx = round((W - grid_w) / 2)
+    right = gx + grid_w
+
+    cells, months, seen = [], [], set()
+    for i, day in enumerate(days):
+        k = i + lead
+        col, row = divmod(k, 7)
+        dt = datetime.date.fromisoformat(day["date"])
+        if dt.day <= 7 and (dt.year, dt.month) not in seen and row == 0:
+            seen.add((dt.year, dt.month))
+            months.append((col, dt.strftime("%b")))
+        c = day["count"]
+        delay = 0.25 + col * 0.02 + row * 0.015
+        cells.append(
+            f'<rect class="p" style="animation-delay:{delay:.2f}s" x="{gx + col * step}" y="{gy + row * step}" '
+            f'width="{cell}" height="{cell}" rx="3" fill="{ramp[heatmap_bucket(day)]}">'
+            f'<title>{day["date"]}: {c} contribution{"s" if c != 1 else ""}</title></rect>'
+        )
+
+    labels = "".join(
+        f'<text x="{gx + col * step}" y="{gy + 7 * step + 18}" font-family="{MONO}" font-size="11" fill="{t["muted"]}">{m}</text>'
+        for col, m in months
+        if col < ncols - 11
+    )
+
+    legend_x = right - len(ramp) * 14 - 36
+    legend = "".join(
+        f'<rect x="{legend_x + i * 14}" y="{gy + 7 * step + 8}" width="11" height="11" rx="2.5" fill="{c}"/>'
+        for i, c in enumerate(ramp)
+    )
+
+    h = gy + 7 * step + 44
+    orbs = (
+        f'<circle cx="150" cy="40" r="130" fill="{t["orb_warm"]}" fill-opacity="{t["orb_warm_op"]}"/>'
+        f'<circle cx="760" cy="180" r="145" fill="{t["orb_blue"]}" fill-opacity="{t["orb_blue_op"]}"/>'
+    )
+
+    inner = f"""
+    <text class="r" {d(0.1)} x="{gx}" y="58" font-family="{SERIF}" font-size="34" fill="{t['ink']}">Every day, <tspan font-style="italic" fill="{t['accent']}">in blue</tspan></text>
+    <text class="f" {d(0.15)} x="{right}" y="56" text-anchor="end" font-family="{MONO}" font-size="11.5" letter-spacing="1.1" fill="{t['muted']}">REFRESHED DAILY</text>
+    {"".join(cells)}
+    <g class="f" {d(0.8)}>
+      {labels}
+      <text x="{legend_x - 8}" y="{gy + 7 * step + 18}" text-anchor="end" font-family="{MONO}" font-size="11" fill="{t['muted']}">less</text>
+      {legend}
+      <text x="{legend_x + len(ramp) * 14 + 4}" y="{gy + 7 * step + 18}" font-family="{MONO}" font-size="11" fill="{t['muted']}">more</text>
+    </g>
+    """
+
+    body = f"<defs>{glass_surface_defs(uid, W, h, 14, t)}</defs>" + glass_card_shell(uid, W, h, 14, t, orbs, inner)
+    return wrap_svg(
+        W,
+        h,
+        body,
+        ["serif", "serif-i", "mono"],
+        f'Every day, in blue — {data["total_contributions"]:,} contributions in the last 12 months, refreshed daily',
+    )
+
+
 def main() -> None:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    contrib_data = load_contributions()
+
+    # Keep the SHIPPED tile synchronized with live contribution totals when available
+    live_tiles = [dict(tile) for tile in TILES]
+    if contrib_data:
+        live_tiles[0]["num"] = f'{contrib_data["total_contributions"]:,}'
 
     # Remove deprecated button SVGs from v1 if present
     for old in ASSETS_DIR.glob("btn-*.svg"):
@@ -829,7 +936,9 @@ def main() -> None:
             f"title-activity-{mode}.svg": generate_section_title("activity", "3D", "activity", mode),
             f"title-stack-{mode}.svg": generate_section_title("stack", "Core", "stack", mode),
         }
-        for tile in TILES:
+        if contrib_data:
+            outputs[f"heatmap-{mode}.svg"] = generate_heatmap(contrib_data, mode)
+        for tile in live_tiles:
             outputs[f"tile-{tile['slug']}-{mode}.svg"] = generate_tile(tile, mode)
         for proj in PROJECTS:
             outputs[f"card-{proj['slug']}-{mode}.svg"] = generate_project_card(proj, mode)
