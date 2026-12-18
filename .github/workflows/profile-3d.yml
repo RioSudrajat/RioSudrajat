@@ -5,14 +5,6 @@ on:
     # Daily refresh at 01:00 WIB (18:00 UTC)
     - cron: "0 18 * * *"
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/profile-3d.yml"
-      - ".github/profile-3d-settings.json"
-      - "scripts/fetch_contributions.py"
-      - "scripts/generate_assets.py"
 
 permissions:
   contents: write
@@ -46,22 +38,13 @@ jobs:
           USERNAME: ${{ github.repository_owner }}
           SETTING_JSON: .github/profile-3d-settings.json
 
-      - name: Publish live SVGs to orphan assets-3d branch
+      - name: Commit updated SVGs if changed
         run: |
           set -euo pipefail
-          STAGE_DIR="$(mktemp -d)"
-          mkdir -p "${STAGE_DIR}/profile-3d-contrib" "${STAGE_DIR}/cards-live"
-          cp profile-3d-contrib/profile-asah-dark.svg "${STAGE_DIR}/profile-3d-contrib/"
-          cp profile-3d-contrib/profile-asah-light.svg "${STAGE_DIR}/profile-3d-contrib/"
-          cp assets/heatmap-dark.svg "${STAGE_DIR}/cards-live/"
-          cp assets/heatmap-light.svg "${STAGE_DIR}/cards-live/"
-          cp assets/tile-shipped-dark.svg "${STAGE_DIR}/cards-live/"
-          cp assets/tile-shipped-light.svg "${STAGE_DIR}/cards-live/"
-
-          cd "${STAGE_DIR}"
-          git init -b assets-3d
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .
-          git commit -m "chore: refresh daily blue heatmap and 3D skyline SVGs"
-          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" assets-3d:assets-3d
+          git add data/contributions.json assets/heatmap-dark.svg assets/heatmap-light.svg assets/tile-shipped-dark.svg assets/tile-shipped-light.svg profile-3d-contrib/profile-asah-dark.svg profile-3d-contrib/profile-asah-light.svg
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: refresh daily heatmap and 3D skyline [skip ci]"
+            git push
+          fi
