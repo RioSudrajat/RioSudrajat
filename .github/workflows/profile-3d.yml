@@ -35,8 +35,8 @@ jobs:
           set -euo pipefail
           STAGE_DIR="$(mktemp -d)"
           mkdir -p "${STAGE_DIR}/profile-3d-contrib"
-          cp profile-3d-contrib/profile-cyan-dark.svg "${STAGE_DIR}/profile-3d-contrib/"
-          cp profile-3d-contrib/profile-cyan-light.svg "${STAGE_DIR}/profile-3d-contrib/"
+          cp profile-3d-contrib/profile-asah-dark.svg "${STAGE_DIR}/profile-3d-contrib/"
+          cp profile-3d-contrib/profile-asah-light.svg "${STAGE_DIR}/profile-3d-contrib/"
 
           cd "${STAGE_DIR}"
           git init -b assets-3d

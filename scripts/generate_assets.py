@@ -1,121 +1,220 @@
 #!/usr/bin/env python3
-"""Generate self-contained animated 3D isometric SVG assets for RioSudrajat's GitHub Profile.
+"""Generate clean, editorial glassmorphic + 3D isometric SVG cards for RioSudrajat's GitHub Profile.
 
-Produces paired Dark and Light mode SVGs (consumed via <picture> media queries in README.md):
-- assets/hero-dark.svg & assets/hero-light.svg
-- assets/card-{anzabook,clarafin,nocid,nemesis}-{dark,light}.svg
-- assets/stack-dark.svg & assets/stack-light.svg
-- assets/btn-{linkedin,email,flagship}-{dark,light}.svg
+Design system:
+- Color identity inspired by Asah led by Dicoding:
+    Warm Ivory (#FFF4DA), Asah Royal Cobalt (#0052D5), Midnight Navy Ink (#1C1C2E)
+- Surface craft: Frosted glassmorphism (soft ambient light refraction + crisp specular rims)
+- Editorial layout discipline inspired by AviVashishta29:
+    Instrument Serif + Geist + Geist Mono, baked-in 12px grid gutters, ZERO pill/badge slop
+- 3D Visuals: True 30-degree mathematical isometric 3D architectural sculptures
 
-All SVGs are 100% self-contained (zero scripts, zero external fonts/images), accessible
-(role="img", <title>, <desc>), and respect prefers-reduced-motion.
+Run with `STATIC=1 python3 scripts/generate_assets.py` to freeze entrance animations for preview.
 """
 
 from __future__ import annotations
 
+import base64
 import math
+import os
 from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT / "assets"
+FONTS_DIR = ROOT / "fonts"
 
-COS30 = math.cos(math.radians(30))  # 0.8660254
+COS30 = math.cos(math.radians(30))
 SIN30 = 0.5
 
-FONT_SANS = "'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif"
-FONT_MONO = "'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace"
+W = 880  # GitHub profile README content column at 100%
+GAP = 12
+BOTTOM = 12
 
+SERIF = "'Instrument Serif', Georgia, serif"
+SANS = "Geist, system-ui, -apple-system, 'Segoe UI', sans-serif"
+MONO = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
+
+FONT_FILES = {
+    "serif": ("Instrument Serif", "normal", 400, "serif-400.woff"),
+    "serif-i": ("Instrument Serif", "italic", 400, "serif-italic.woff"),
+    "sans": ("Geist", "normal", 400, "geist-400.woff"),
+    "sans-b": ("Geist", "normal", 600, "geist-600.woff"),
+    "mono": ("Geist Mono", "normal", 400, "geistmono-400.woff"),
+}
+
+_FONT_CACHE: dict[str, str] = {}
+
+
+def font_css(keys: list[str]) -> str:
+    rules = []
+    for key in keys:
+        if key not in _FONT_CACHE:
+            fam, style, weight, fn = FONT_FILES[key]
+            b64 = base64.b64encode((FONTS_DIR / fn).read_bytes()).decode("ascii")
+            _FONT_CACHE[key] = (
+                f"@font-face{{font-family:'{fam}';font-style:{style};font-weight:{weight};"
+                f"src:url(data:font/woff;base64,{b64}) format('woff')}}"
+            )
+        rules.append(_FONT_CACHE[key])
+    return "".join(rules)
+
+
+# ---- Asah Color System (Light = Warm Ivory Glass, Dark = Midnight Obsidian Glass) ----
 THEMES = {
-    "dark": {
-        "canvas": "#0d1117",
-        "card_bg": "#101622",
-        "card_bg_end": "#0d131f",
-        "chip_bg": "#151d2e",
-        "chip_border": "#23304a",
-        "border": "#1e293b",
-        "border_hi": "#38bdf8",
-        "grid_line": "#1e293b",
-        "grid_hi": "#0ea5e9",
-        "text_primary": "#f8fafc",
-        "text_secondary": "#94a3b8",
-        "text_muted": "#64748b",
-        "cyan": "#22d3ee",
-        "sky": "#38bdf8",
-        "blue": "#3b82f6",
-        "indigo": "#818cf8",
-        "emerald": "#34d399",
-        "teal": "#2dd4bf",
-        "title_grad_1": "#f8fafc",
-        "title_grad_2": "#38bdf8",
-        "title_grad_3": "#818cf8",
-        "pill_bg": "#132238",
-        "pill_border": "#1e3a5f",
-        "pill_text": "#7dd3fc",
-        "badge_live_bg": "#062b22",
-        "badge_live_border": "#0f513c",
-        "badge_live_text": "#34d399",
-        "badge_tech_bg": "#121f36",
-        "badge_tech_border": "#1f3558",
-        "badge_tech_text": "#7dd3fc",
-        "shadow_color": "#020617",
-        # 3D Isometric Cube Palettes (top, left, right, edge)
-        "slab_infra": ("#334155", "#1e293b", "#0f172a", "#64748b"),
-        "slab_ai": ("#3b82f6", "#1d4ed8", "#1e3a8a", "#93c5fd"),
-        "slab_web": ("#22d3ee", "#0284c7", "#0369a1", "#a5f3fc"),
-        "cube_core": ("#67e8f9", "#38bdf8", "#4f46e5", "#ecfeff"),
-        "accent_indigo": ("#818cf8", "#4f46e5", "#3730a3", "#c7d2fe"),
-        "accent_emerald": ("#34d399", "#059669", "#065f46", "#a7f3d0"),
-        "divider": "#1e293b",
-        "aura_opacity": "0.22",
-    },
     "light": {
-        "canvas": "#ffffff",
-        "card_bg": "#ffffff",
-        "card_bg_end": "#f8fafc",
-        "chip_bg": "#f1f5f9",
-        "chip_border": "#cbd5e1",
-        "border": "#e2e8f0",
-        "border_hi": "#0284c7",
-        "grid_line": "#e2e8f0",
-        "grid_hi": "#0284c7",
-        "text_primary": "#0f172a",
-        "text_secondary": "#475569",
-        "text_muted": "#64748b",
-        "cyan": "#0891b2",
-        "sky": "#0284c7",
-        "blue": "#2563eb",
-        "indigo": "#4f46e5",
-        "emerald": "#059669",
-        "teal": "#0d9488",
-        "title_grad_1": "#0f172a",
-        "title_grad_2": "#0284c7",
-        "title_grad_3": "#4f46e5",
-        "pill_bg": "#e0f2fe",
-        "pill_border": "#bae6fd",
-        "pill_text": "#0369a1",
-        "badge_live_bg": "#d1fae5",
-        "badge_live_border": "#a7f3d0",
-        "badge_live_text": "#047857",
-        "badge_tech_bg": "#eff6ff",
-        "badge_tech_border": "#bfdbfe",
-        "badge_tech_text": "#1d4ed8",
-        "shadow_color": "#94a3b8",
-        # 3D Isometric Cube Palettes (top, left, right, edge)
-        "slab_infra": ("#94a3b8", "#64748b", "#475569", "#cbd5e1"),
-        "slab_ai": ("#60a5fa", "#2563eb", "#1d4ed8", "#dbeafe"),
-        "slab_web": ("#22d3ee", "#0284c7", "#0369a1", "#cffafe"),
-        "cube_core": ("#38bdf8", "#0284c7", "#4f46e5", "#e0f2fe"),
-        "accent_indigo": ("#818cf8", "#4f46e5", "#3730a3", "#e0e7ff"),
-        "accent_emerald": ("#34d399", "#059669", "#047857", "#d1fae5"),
-        "divider": "#e2e8f0",
-        "aura_opacity": "0.14",
+        # Ambient base canvas (Asah Warm Ivory #FFF4DA)
+        "base_a": "#fff8e8",
+        "base_b": "#fff3d6",
+        # Frosted glass panel fill
+        "glass_fill": "#ffffff",
+        "glass_op": "0.66",
+        "glass_fill_2": "#fffdf7",
+        "glass_op_2": "0.52",
+        # Specular glass borders
+        "rim_hi": "#ffffff",
+        "rim_hi_op": "0.95",
+        "rim_mid": "#0052d5",
+        "rim_mid_op": "0.14",
+        "rim_lo": "#1c1c2e",
+        "rim_lo_op": "0.10",
+        "inner_glow": "#ffffff",
+        "inner_glow_op": "0.85",
+        # Ambient blurred orbs behind frosted glass
+        "orb_blue": "#0052d5",
+        "orb_blue_op": "0.14",
+        "orb_warm": "#f4c469",
+        "orb_warm_op": "0.26",
+        "orb_soft": "#6da2ff",
+        "orb_soft_op": "0.14",
+        # Typography (Asah Midnight Ink #1C1C2E & Royal Cobalt #0052D5)
+        "ink": "#1c1c2e",
+        "ink_soft": "#464860",
+        "muted": "#72758e",
+        "accent": "#0052d5",
+        "accent_soft": "#2c72f0",
+        "rule": "#1c1c2e",
+        "rule_op": "0.10",
+        "grid_color": "#0052d5",
+        "grid_op": "0.12",
+        "shadow_color": "#1c1c2e",
+        "shadow_op": "0.10",
+        # Section titles directly on GitHub Light (#ffffff)
+        "page_fg": "#1c1c2e",
+        "page_accent": "#0052d5",
+        # 3D Isometric Architectural Palettes (top, left, right, edge)
+        "slab_base": ("#3a3e5c", "#252840", "#17192b", "#64698c"),
+        "slab_cobalt": ("#3b7dff", "#0052d5", "#0039a6", "#bfdbfe"),
+        "slab_ivory": ("#fffcf3", "#efe5cd", "#d8ccb0", "#ffffff"),
+        "core_crystal": ("#6da2ff", "#0052d5", "#1c1c2e", "#eff6ff"),
+        "wire_color": "#0052d5",
+        # Three Editorial Pillar Tiles (Asah Signature Triad)
+        "tile_1_bg": "#0052d5",
+        "tile_1_orb": "#6da2ff",
+        "tile_1_fg": "#fffcf5",
+        "tile_1_rim": "#ffffff",
+        "tile_2_bg": "#1c1c2e",
+        "tile_2_orb": "#0052d5",
+        "tile_2_fg": "#fff7e2",
+        "tile_2_rim": "#fff4da",
+        "tile_3_bg": "#fff4da",
+        "tile_3_orb": "#0052d5",
+        "tile_3_fg": "#1c1c2e",
+        "tile_3_rim": "#ffffff",
+    },
+    "dark": {
+        # Ambient Midnight Asah Glass canvas (blends cleanly with GitHub Dark #0d1117)
+        "base_a": "#111422",
+        "base_b": "#0d101c",
+        # Frosted dark glass panel fill
+        "glass_fill": "#ffffff",
+        "glass_op": "0.055",
+        "glass_fill_2": "#fff4da",
+        "glass_op_2": "0.035",
+        # Specular glass borders (subtle warm ivory catch + cobalt tint)
+        "rim_hi": "#fff4da",
+        "rim_hi_op": "0.24",
+        "rim_mid": "#3b82f6",
+        "rim_mid_op": "0.20",
+        "rim_lo": "#ffffff",
+        "rim_lo_op": "0.07",
+        "inner_glow": "#fff4da",
+        "inner_glow_op": "0.16",
+        # Ambient blurred orbs behind dark frosted glass
+        "orb_blue": "#0052d5",
+        "orb_blue_op": "0.34",
+        "orb_warm": "#fff4da",
+        "orb_warm_op": "0.10",
+        "orb_soft": "#3b82f6",
+        "orb_soft_op": "0.18",
+        # Typography (Warm Asah Ivory ink + luminous Cobalt accent)
+        "ink": "#faf5e8",
+        "ink_soft": "#bec2d6",
+        "muted": "#8287a3",
+        "accent": "#5b9aff",
+        "accent_soft": "#8bb8ff",
+        "rule": "#fff4da",
+        "rule_op": "0.11",
+        "grid_color": "#5b9aff",
+        "grid_op": "0.14",
+        "shadow_color": "#04060d",
+        "shadow_op": "0.52",
+        # Section titles directly on GitHub Dark (#0d1117)
+        "page_fg": "#faf5e8",
+        "page_accent": "#5b9aff",
+        # 3D Isometric Architectural Palettes (top, left, right, edge)
+        "slab_base": ("#2f3450", "#1e2238", "#121526", "#585f87"),
+        "slab_cobalt": ("#4b8bff", "#0052d5", "#003599", "#bfdbfe"),
+        "slab_ivory": ("#fff6e0", "#d8ccb0", "#a89d85", "#fffcf5"),
+        "core_crystal": ("#7ab2ff", "#0052d5", "#1c2340", "#eff6ff"),
+        "wire_color": "#5b9aff",
+        # Three Editorial Pillar Tiles (Asah Midnight Triad)
+        "tile_1_bg": "#0047bd",
+        "tile_1_orb": "#6da2ff",
+        "tile_1_fg": "#fffcf5",
+        "tile_1_rim": "#93c5fd",
+        "tile_2_bg": "#181b2e",
+        "tile_2_orb": "#0052d5",
+        "tile_2_fg": "#faf5e8",
+        "tile_2_rim": "#fff4da",
+        "tile_3_bg": "#232129",
+        "tile_3_orb": "#fff4da",
+        "tile_3_fg": "#fff4da",
+        "tile_3_rim": "#fff4da",
     },
 }
 
+BASE_CSS = """
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes floatTop{0%,100%{transform:translateY(0px)}50%{transform:translateY(-6px)}}
+@keyframes floatMid{0%,100%{transform:translateY(0px)}50%{transform:translateY(-4px)}}
+@keyframes floatCore{0%,100%{transform:translateY(0px)}50%{transform:translateY(-9px)}}
+@keyframes floatMini{0%,100%{transform:translateY(0px)}50%{transform:translateY(-4px)}}
+@keyframes nudge{0%,100%{transform:none}50%{transform:translateX(3px)}}
+@keyframes nudgeup{0%,100%{transform:none}50%{transform:translate(2.5px,-2.5px)}}
+@keyframes sheen{0%{transform:translateX(-280px) skewX(-20deg)}24%,100%{transform:translateX(460px) skewX(-20deg)}}
+.r{opacity:0;animation:rise .75s cubic-bezier(.2,.7,.2,1) both;transform-box:fill-box}
+.f{opacity:0;animation:fade .85s ease-out both}
+.t-mid{animation:floatMid 5.8s ease-in-out infinite}
+.t-top{animation:floatTop 4.9s ease-in-out infinite}
+.t-core{animation:floatCore 4.3s ease-in-out infinite}
+.t-mini{animation:floatMini 4.8s ease-in-out infinite}
+.n{transform-box:fill-box;animation:nudge 2.1s ease-in-out infinite}
+.nu{transform-box:fill-box;animation:nudgeup 2.1s ease-in-out infinite}
+.sh{animation:sheen 6.5s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){
+  .r,.f,.t-mid,.t-top,.t-core,.t-mini,.n,.nu,.sh{animation:none!important;opacity:1!important;transform:none!important}
+  .sh{display:none}
+}
+"""
+
+
+def d(sec: float) -> str:
+    return f'style="animation-delay:{sec:.2f}s"'
+
 
 def iso(x: float, y: float, z: float, ox: float, oy: float, scale: float) -> tuple[float, float]:
-    """Project 3D point (x, y, z) into 2D 30-degree isometric screen coordinates."""
     px = ox + (x - y) * COS30 * scale
     py = oy + (x + y) * SIN30 * scale - z * scale
     return (round(px, 2), round(py, 2))
@@ -137,29 +236,23 @@ def iso_box(
     scale: float,
     palette: tuple[str, str, str, str],
     opacity: float = 1.0,
-    stroke_width: float = 0.85,
+    stroke_width: float = 0.8,
 ) -> str:
-    """Render an isometric 3D box with shaded top/left/right faces and specular ridge highlights."""
     top_c, left_c, right_c, edge_c = palette
-
-    # Top face corners (z + dz)
     t0 = iso(x, y, z + dz, ox, oy, scale)
     t1 = iso(x + dx, y, z + dz, ox, oy, scale)
     t2 = iso(x + dx, y + dy, z + dz, ox, oy, scale)
     t3 = iso(x, y + dy, z + dz, ox, oy, scale)
-
-    # Bottom visible corners (z)
     b1 = iso(x + dx, y, z, ox, oy, scale)
     b2 = iso(x + dx, y + dy, z, ox, oy, scale)
     b3 = iso(x, y + dy, z, ox, oy, scale)
-
-    op_attr = f' opacity="{opacity}"' if opacity < 1.0 else ""
+    op = f' opacity="{opacity}"' if opacity < 1.0 else ""
     return (
-        f'<g{op_attr}>'
+        f'<g{op}>'
         f'<polygon points="{pts_str([t0, t1, t2, t3])}" fill="{top_c}" stroke="{edge_c}" stroke-width="{stroke_width}" stroke-linejoin="round"/>'
-        f'<polygon points="{pts_str([t3, t2, b2, b3])}" fill="{left_c}" stroke="{edge_c}" stroke-opacity="0.55" stroke-width="{stroke_width}" stroke-linejoin="round"/>'
-        f'<polygon points="{pts_str([t1, t2, b2, b1])}" fill="{right_c}" stroke="{edge_c}" stroke-opacity="0.4" stroke-width="{stroke_width}" stroke-linejoin="round"/>'
-        f'<polyline points="{pts_str([t3, t2, t1])}" fill="none" stroke="{edge_c}" stroke-opacity="0.85" stroke-width="{stroke_width * 1.15}" stroke-linecap="round"/>'
+        f'<polygon points="{pts_str([t3, t2, b2, b3])}" fill="{left_c}" stroke="{edge_c}" stroke-opacity="0.52" stroke-width="{stroke_width}" stroke-linejoin="round"/>'
+        f'<polygon points="{pts_str([t1, t2, b2, b1])}" fill="{right_c}" stroke="{edge_c}" stroke-opacity="0.38" stroke-width="{stroke_width}" stroke-linejoin="round"/>'
+        f'<polyline points="{pts_str([t3, t2, t1])}" fill="none" stroke="{edge_c}" stroke-opacity="0.88" stroke-width="{stroke_width * 1.15}" stroke-linecap="round"/>'
         f'<line x1="{t2[0]}" y1="{t2[1]}" x2="{b2[0]}" y2="{b2[1]}" stroke="{edge_c}" stroke-opacity="0.55" stroke-width="{stroke_width}"/>'
         f'</g>'
     )
@@ -176,11 +269,10 @@ def iso_wire_box(
     oy: float,
     scale: float,
     stroke: str,
-    stroke_width: float = 1.0,
-    opacity: float = 0.85,
-    dash: str = "",
+    stroke_width: float = 0.95,
+    opacity: float = 0.72,
+    dash: str = "3 2",
 ) -> str:
-    """Render a translucent 3D wireframe prism (back + front edges)."""
     p = {
         (ix, iy, iz): iso(x + ix * dx, y + iy * dy, z + iz * dz, ox, oy, scale)
         for ix in (0, 1)
@@ -188,30 +280,21 @@ def iso_wire_box(
         for iz in (0, 1)
     }
     edges = [
-        ((0, 0, 0), (1, 0, 0)),
-        ((0, 0, 0), (0, 1, 0)),
-        ((0, 0, 0), (0, 0, 1)),
-        ((1, 0, 0), (1, 1, 0)),
-        ((0, 1, 0), (1, 1, 0)),
-        ((1, 0, 0), (1, 0, 1)),
-        ((0, 1, 0), (0, 1, 1)),
-        ((1, 1, 0), (1, 1, 1)),
-        ((0, 0, 1), (1, 0, 1)),
-        ((0, 0, 1), (0, 1, 1)),
-        ((1, 0, 1), (1, 1, 1)),
-        ((0, 1, 1), (1, 1, 1)),
+        ((0, 0, 0), (1, 0, 0)), ((0, 0, 0), (0, 1, 0)), ((0, 0, 0), (0, 0, 1)),
+        ((1, 0, 0), (1, 1, 0)), ((0, 1, 0), (1, 1, 0)), ((1, 0, 0), (1, 0, 1)),
+        ((0, 1, 0), (0, 1, 1)), ((1, 1, 0), (1, 1, 1)), ((0, 0, 1), (1, 0, 1)),
+        ((0, 0, 1), (0, 1, 1)), ((1, 0, 1), (1, 1, 1)), ((0, 1, 1), (1, 1, 1)),
     ]
-    dash_attr = f' stroke-dasharray="{dash}"' if dash else ""
-    lines = []
+    out = []
     for a, b in edges:
         is_back = a == (0, 0, 0) or b == (0, 0, 0)
-        line_op = round(opacity * (0.38 if is_back else 1.0), 2)
+        lo = round(opacity * (0.35 if is_back else 1.0), 2)
         pa, pb = p[a], p[b]
-        lines.append(
+        out.append(
             f'<line x1="{pa[0]}" y1="{pa[1]}" x2="{pb[0]}" y2="{pb[1]}" '
-            f'stroke="{stroke}" stroke-opacity="{line_op}" stroke-width="{stroke_width}"{dash_attr}/>'
+            f'stroke="{stroke}" stroke-opacity="{lo}" stroke-width="{stroke_width}" stroke-dasharray="{dash}"/>'
         )
-    return "<g>" + "".join(lines) + "</g>"
+    return "<g>" + "".join(out) + "</g>"
 
 
 def iso_grid(
@@ -222,7 +305,7 @@ def iso_grid(
     oy: float,
     scale: float,
     color: str,
-    opacity: float = 0.55,
+    opacity: float,
     x0: float = 0.0,
     y0: float = 0.0,
 ) -> str:
@@ -230,303 +313,365 @@ def iso_grid(
     for i in range(nx + 1):
         a = iso(x0 + i, y0, z, ox, oy, scale)
         b = iso(x0 + i, y0 + ny, z, ox, oy, scale)
-        lines.append(f'<line x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}" stroke="{color}" stroke-opacity="{opacity}" stroke-width="0.9"/>')
+        lines.append(f'<line x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}" stroke="{color}" stroke-opacity="{opacity}" stroke-width="0.85"/>')
     for j in range(ny + 1):
         a = iso(x0, y0 + j, z, ox, oy, scale)
         b = iso(x0 + nx, y0 + j, z, ox, oy, scale)
-        lines.append(f'<line x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}" stroke="{color}" stroke-opacity="{opacity}" stroke-width="0.9"/>')
+        lines.append(f'<line x1="{a[0]}" y1="{a[1]}" x2="{b[0]}" y2="{b[1]}" stroke="{color}" stroke-opacity="{opacity}" stroke-width="0.85"/>')
     return "<g>" + "".join(lines) + "</g>"
 
 
+def wrap_svg(
+    w: float,
+    h: float,
+    body: str,
+    fonts: list[str],
+    label: str,
+    left: float = 0,
+    right: float = 0,
+    bottom: float = BOTTOM,
+) -> str:
+    """Wrap card of size w x h inside a transparent padded canvas so GitHub rows tile cleanly."""
+    if left:
+        body = f'<g transform="translate({left:.3f} 0)">{body}</g>'
+    tw, th = w + left + right, h + bottom
+    css = font_css(fonts) + BASE_CSS
+    if os.environ.get("STATIC"):
+        css += ".r,.f{animation:none!important;opacity:1!important;transform:none!important}.sh{display:none}"
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{tw:.3f}" height="{th}" '
+        f'viewBox="0 0 {tw:.3f} {th}" role="img" aria-label="{escape(label)}">'
+        f'<title>{escape(label)}</title><style>{css}</style>{body}</svg>'
+    )
+
+
+def glass_surface_defs(uid: str, w: float, h: float, rx: int, t: dict) -> str:
+    """Shared frosted glassmorphism defs: ambient base gradient, soft blur filter, specular border."""
+    return f"""
+    <linearGradient id="base-{uid}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="{t['base_a']}"/>
+      <stop offset="100%" stop-color="{t['base_b']}"/>
+    </linearGradient>
+    <linearGradient id="glass-{uid}" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="{t['glass_fill']}" stop-opacity="{t['glass_op']}"/>
+      <stop offset="100%" stop-color="{t['glass_fill_2']}" stop-opacity="{t['glass_op_2']}"/>
+    </linearGradient>
+    <linearGradient id="rim-{uid}" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="{t['rim_hi']}" stop-opacity="{t['rim_hi_op']}"/>
+      <stop offset="48%" stop-color="{t['rim_mid']}" stop-opacity="{t['rim_mid_op']}"/>
+      <stop offset="100%" stop-color="{t['rim_lo']}" stop-opacity="{t['rim_lo_op']}"/>
+    </linearGradient>
+    <linearGradient id="topspec-{uid}" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="{t['inner_glow']}" stop-opacity="0"/>
+      <stop offset="22%" stop-color="{t['inner_glow']}" stop-opacity="{t['inner_glow_op']}"/>
+      <stop offset="78%" stop-color="{t['inner_glow']}" stop-opacity="{t['inner_glow_op']}"/>
+      <stop offset="100%" stop-color="{t['inner_glow']}" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blur-{uid}" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="44"/>
+    </filter>
+    <clipPath id="clip-{uid}">
+      <rect x="0.75" y="0.75" width="{w - 1.5:.2f}" height="{h - 1.5:.2f}" rx="{rx}"/>
+    </clipPath>
+    """
+
+
+def glass_card_shell(uid: str, w: float, h: float, rx: int, t: dict, orbs_svg: str, inner_svg: str) -> str:
+    return f"""
+    <g clip-path="url(#clip-{uid})">
+      <rect width="{w:.2f}" height="{h:.2f}" fill="url(#base-{uid})"/>
+      <g filter="url(#blur-{uid})">{orbs_svg}</g>
+      <rect width="{w:.2f}" height="{h:.2f}" fill="url(#glass-{uid})"/>
+      <line x1="{rx}" y1="1.5" x2="{w - rx:.2f}" y2="1.5" stroke="url(#topspec-{uid})" stroke-width="1"/>
+      {inner_svg}
+    </g>
+    <rect x="0.75" y="0.75" width="{w - 1.5:.2f}" height="{h - 1.5:.2f}" rx="{rx}" fill="none" stroke="url(#rim-{uid})" stroke-width="1.25"/>
+    """
+
+
+# ---- 1. HERO CARD (880 x 376) ----
 def generate_hero(mode: str) -> str:
     t = THEMES[mode]
-    ox, oy, sc = 690.0, 214.0, 29.0
+    h = 376
+    uid = f"hero-{mode}"
 
-    # Floor shadow diamond under the 3D isometric stack
+    # True 30-degree Isometric 3D Architectural Stack on Right Side
+    ox, oy, sc = 674.0, 250.0, 32.0
     sh = [
-        iso(-0.15, -0.15, -0.05, ox, oy, sc),
-        iso(3.35, -0.15, -0.05, ox, oy, sc),
-        iso(3.35, 3.35, -0.05, ox, oy, sc),
-        iso(-0.15, 3.35, -0.05, ox, oy, sc),
+        iso(-0.12, -0.12, -0.05, ox, oy, sc),
+        iso(3.32, -0.12, -0.05, ox, oy, sc),
+        iso(3.32, 3.32, -0.05, ox, oy, sc),
+        iso(-0.12, 3.32, -0.05, ox, oy, sc),
     ]
+    floor_grid = iso_grid(4, 4, -0.05, ox, oy, sc, t["grid_color"], opacity=float(t["grid_op"]), x0=-0.4, y0=-0.4)
 
-    # Floor isometric grid
-    floor_grid = iso_grid(4, 4, -0.05, ox, oy, sc, t["grid_hi"] if mode == "dark" else t["grid_line"], opacity=0.22 if mode == "dark" else 0.75, x0=-0.4, y0=-0.4)
+    rails = "".join(
+        f'<line x1="{iso(rx, ry, 0.44, ox, oy, sc)[0]}" y1="{iso(rx, ry, 0.44, ox, oy, sc)[1]}" '
+        f'x2="{iso(rx, ry, 3.7, ox, oy, sc)[0]}" y2="{iso(rx, ry, 3.7, ox, oy, sc)[1]}" '
+        f'stroke="{t["accent"]}" stroke-opacity="0.24" stroke-width="0.9" stroke-dasharray="2.5 4"/>'
+        for rx, ry in [(0.18, 0.18), (3.02, 0.18), (0.18, 3.02), (3.02, 3.02)]
+    )
 
-    # Vertical glowing isometric guide pillars connecting layers
-    rail_coords = [(0.15, 0.15), (3.05, 0.15), (0.15, 3.05), (3.05, 3.05)]
-    rails_svg = []
-    for rx, ry in rail_coords:
-        p_bot = iso(rx, ry, 0.45, ox, oy, sc)
-        p_top = iso(rx, ry, 3.75, ox, oy, sc)
-        rails_svg.append(
-            f'<line x1="{p_bot[0]}" y1="{p_bot[1]}" x2="{p_top[0]}" y2="{p_top[1]}" '
-            f'stroke="{t["sky"]}" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="3 4"/>'
-        )
+    # Layer 1: Midnight Slate Systems Slab
+    slab1 = iso_box(0.0, 0.0, 0.0, 3.2, 3.2, 0.42, ox, oy, sc, t["slab_base"], opacity=0.96)
+    base_nodes = (
+        iso_box(0.4, 0.45, 0.42, 0.54, 0.54, 0.22, ox, oy, sc, t["slab_cobalt"], opacity=0.92, stroke_width=0.6)
+        + iso_box(1.15, 0.45, 0.42, 0.54, 0.54, 0.30, ox, oy, sc, t["slab_ivory"], opacity=0.90, stroke_width=0.6)
+        + iso_box(2.15, 2.05, 0.42, 0.62, 0.62, 0.20, ox, oy, sc, t["slab_cobalt"], opacity=0.88, stroke_width=0.6)
+    )
 
-    # Layer 1: Infrastructure / Database / Chain Base Slab
-    slab1 = iso_box(0.0, 0.0, 0.0, 3.2, 3.2, 0.44, ox, oy, sc, t["slab_infra"], opacity=0.96)
-    # Mini server/node blocks sitting on top of Layer 1
-    infra_nodes = "".join([
-        iso_box(0.35, 0.4, 0.44, 0.55, 0.55, 0.22, ox, oy, sc, t["accent_indigo"], opacity=0.92, stroke_width=0.6),
-        iso_box(1.1, 0.4, 0.44, 0.55, 0.55, 0.30, ox, oy, sc, t["slab_ai"], opacity=0.92, stroke_width=0.6),
-        iso_box(2.2, 2.1, 0.44, 0.65, 0.65, 0.20, ox, oy, sc, t["slab_web"], opacity=0.88, stroke_width=0.6),
-    ])
-
-    # Layer 2: AI / Multi-LLM Compute Slab (floating mid)
-    slab2 = iso_box(0.15, 0.15, 1.32, 2.9, 2.9, 0.38, ox, oy, sc, t["slab_ai"], opacity=0.88)
-    # Etched neural-network links on top face of Layer 2 (z = 1.71)
+    # Layer 2: Asah Royal Cobalt Translucent Glass AI Slab
+    slab2 = iso_box(0.16, 0.16, 1.32, 2.88, 2.88, 0.36, ox, oy, sc, t["slab_cobalt"], opacity=0.84)
     nn_pts = [
-        iso(0.65, 0.75, 1.71, ox, oy, sc),
-        iso(1.6, 0.65, 1.71, ox, oy, sc),
-        iso(2.45, 1.15, 1.71, ox, oy, sc),
-        iso(1.05, 1.95, 1.71, ox, oy, sc),
-        iso(2.15, 2.25, 1.71, ox, oy, sc),
+        iso(0.68, 0.78, 1.69, ox, oy, sc),
+        iso(1.60, 0.68, 1.69, ox, oy, sc),
+        iso(2.42, 1.18, 1.69, ox, oy, sc),
+        iso(1.06, 1.96, 1.69, ox, oy, sc),
+        iso(2.14, 2.22, 1.69, ox, oy, sc),
     ]
-    nn_edges = [(0, 1), (1, 2), (0, 3), (1, 3), (1, 4), (2, 4), (3, 4)]
     nn_svg = "".join(
         f'<line x1="{nn_pts[a][0]}" y1="{nn_pts[a][1]}" x2="{nn_pts[b][0]}" y2="{nn_pts[b][1]}" '
-        f'stroke="#e0f2fe" stroke-opacity="0.72" stroke-width="1.15"/>'
-        for a, b in nn_edges
+        f'stroke="#fffcf5" stroke-opacity="0.72" stroke-width="1.05"/>'
+        for a, b in [(0, 1), (1, 2), (0, 3), (1, 3), (1, 4), (2, 4), (3, 4)]
     ) + "".join(
-        f'<circle cx="{px}" cy="{py}" r="2.6" fill="#f0f9ff" stroke="{t["cyan"]}" stroke-width="1"/>'
+        f'<circle cx="{px}" cy="{py}" r="2.3" fill="#fffcf5"/>'
         for px, py in nn_pts
     )
 
-    # Layer 3: Full-Stack Product & UI Slab (floating top)
-    slab3 = iso_box(0.32, 0.32, 2.58, 2.56, 2.56, 0.34, ox, oy, sc, t["slab_web"], opacity=0.86)
-    # Isometric UI frame panels on top of Layer 3 (z = 2.93)
-    ui_panel_a = [
-        iso(0.58, 0.62, 2.93, ox, oy, sc),
-        iso(1.48, 0.62, 2.93, ox, oy, sc),
-        iso(1.48, 2.48, 2.93, ox, oy, sc),
-        iso(0.58, 2.48, 2.93, ox, oy, sc),
-    ]
-    ui_panel_b = [
-        iso(1.66, 0.62, 2.93, ox, oy, sc),
-        iso(2.62, 0.62, 2.93, ox, oy, sc),
-        iso(2.62, 1.48, 2.93, ox, oy, sc),
-        iso(1.66, 1.48, 2.93, ox, oy, sc),
-    ]
-    ui_panel_c = [
-        iso(1.66, 1.66, 2.93, ox, oy, sc),
-        iso(2.62, 1.66, 2.93, ox, oy, sc),
-        iso(2.62, 2.48, 2.93, ox, oy, sc),
-        iso(1.66, 2.48, 2.93, ox, oy, sc),
-    ]
+    # Layer 3: Frosted Warm Ivory Glass Product Slab
+    slab3 = iso_box(0.32, 0.32, 2.54, 2.56, 2.56, 0.32, ox, oy, sc, t["slab_ivory"], opacity=0.88)
+    ui_stroke = "#0052d5"
+    ui_a = [iso(0.58, 0.62, 2.87, ox, oy, sc), iso(1.46, 0.62, 2.87, ox, oy, sc), iso(1.46, 2.46, 2.87, ox, oy, sc), iso(0.58, 2.46, 2.87, ox, oy, sc)]
+    ui_b = [iso(1.66, 0.62, 2.87, ox, oy, sc), iso(2.58, 0.62, 2.87, ox, oy, sc), iso(2.58, 1.48, 2.87, ox, oy, sc), iso(1.66, 1.48, 2.87, ox, oy, sc)]
+    ui_c = [iso(1.66, 1.66, 2.87, ox, oy, sc), iso(2.58, 1.66, 2.87, ox, oy, sc), iso(2.58, 2.46, 2.87, ox, oy, sc), iso(1.66, 2.46, 2.87, ox, oy, sc)]
     ui_etch = (
-        f'<polygon points="{pts_str(ui_panel_a)}" fill="#ecfeff" fill-opacity="0.28" stroke="#ecfeff" stroke-opacity="0.82" stroke-width="0.9"/>'
-        f'<polygon points="{pts_str(ui_panel_b)}" fill="#ecfeff" fill-opacity="0.22" stroke="#ecfeff" stroke-opacity="0.78" stroke-width="0.9"/>'
-        f'<polygon points="{pts_str(ui_panel_c)}" fill="#ecfeff" fill-opacity="0.34" stroke="#ecfeff" stroke-opacity="0.85" stroke-width="0.9"/>'
+        f'<polygon points="{pts_str(ui_a)}" fill="{ui_stroke}" fill-opacity="0.10" stroke="{ui_stroke}" stroke-opacity="0.55" stroke-width="0.9"/>'
+        f'<polygon points="{pts_str(ui_b)}" fill="{ui_stroke}" fill-opacity="0.07" stroke="{ui_stroke}" stroke-opacity="0.45" stroke-width="0.9"/>'
+        f'<polygon points="{pts_str(ui_c)}" fill="{ui_stroke}" fill-opacity="0.14" stroke="{ui_stroke}" stroke-opacity="0.60" stroke-width="0.9"/>'
     )
 
-    # Crowning Floating 3D Core Prism + Outer Translucent Wireframe
-    core_cube = iso_box(1.18, 1.18, 3.68, 0.84, 0.84, 0.84, ox, oy, sc, t["cube_core"], opacity=0.95, stroke_width=1.0)
-    core_wire = iso_wire_box(0.95, 0.95, 3.45, 1.3, 1.3, 1.3, ox, oy, sc, t["cyan"], stroke_width=0.95, opacity=0.62, dash="3 2")
+    # Crowning Floating Cobalt Crystal Prism + Outer Glass Wireframe
+    core_wire = iso_wire_box(0.96, 0.96, 3.42, 1.28, 1.28, 1.28, ox, oy, sc, t["wire_color"], stroke_width=0.9, opacity=0.52)
+    core_cube = iso_box(1.20, 1.20, 3.66, 0.80, 0.80, 0.80, ox, oy, sc, t["core_crystal"], opacity=0.94, stroke_width=0.95)
 
-    # Small floating telemetry satellite cubes around the sculpture
-    sat1 = iso_box(-0.58, 1.65, 2.25, 0.36, 0.36, 0.36, ox, oy, sc, t["accent_emerald"], opacity=0.92, stroke_width=0.7)
-    sat2 = iso_box(3.38, 0.65, 3.05, 0.34, 0.34, 0.34, ox, oy, sc, t["accent_indigo"], opacity=0.92, stroke_width=0.7)
-    sat3 = iso_box(-0.42, 2.95, 0.92, 0.30, 0.30, 0.30, ox, oy, sc, t["slab_web"], opacity=0.9, stroke_width=0.7)
+    # Ambient light orbs (frosted glass backdrop)
+    orbs = (
+        f'<circle cx="695" cy="170" r="155" fill="{t["orb_blue"]}" fill-opacity="{t["orb_blue_op"]}"/>'
+        f'<circle cx="170" cy="70" r="160" fill="{t["orb_warm"]}" fill-opacity="{t["orb_warm_op"]}"/>'
+        f'<circle cx="520" cy="310" r="120" fill="{t["orb_soft"]}" fill-opacity="{t["orb_soft_op"]}"/>'
+    )
 
-    # Clean isometric callout labels along the right side
-    c_top = iso(2.88, 0.35, 2.75, ox, oy, sc)
-    c_mid = iso(3.05, 0.25, 1.50, ox, oy, sc)
-    c_bot = iso(3.20, 0.20, 0.22, ox, oy, sc)
+    inner = f"""
+    <!-- Right Column: 3D Isometric Glass Stack (Clean, Zero Clutter) -->
+    <g>
+      {floor_grid}
+      <polygon points="{pts_str(sh)}" fill="{t['shadow_color']}" fill-opacity="{t['shadow_op']}"/>
+      {rails}
+      <g>{slab1}{base_nodes}</g>
+      <g class="t-mid">{slab2}{nn_svg}</g>
+      <g class="t-top">{slab3}{ui_etch}</g>
+      <g class="t-core">{core_wire}{core_cube}</g>
+    </g>
 
-    callouts = f"""
-    <g font-family="{FONT_MONO}" font-size="9.5" font-weight="600" letter-spacing="0.06em">
-      <line x1="{c_top[0]}" y1="{c_top[1]}" x2="788" y2="{c_top[1]}" stroke="{t['cyan']}" stroke-opacity="0.55" stroke-width="1"/>
-      <circle cx="{c_top[0]}" cy="{c_top[1]}" r="2.2" fill="{t['cyan']}"/>
-      <text x="795" y="{round(c_top[1] + 3.5, 1)}" fill="{t['cyan']}">PRODUCT UI</text>
+    <!-- Left Column: Editorial Typography (AviVashishta29 Cleanliness, ZERO Pills) -->
+    <g class="f" {d(0.0)}>
+      <rect x="48" y="46" width="8" height="8" rx="2" fill="{t['accent']}"/>
+      <text x="66" y="54" font-family="{MONO}" font-size="11.5" letter-spacing="1.1" fill="{t['muted']}">INDONESIA  ·  FULL-STACK &amp; AI ENGINEER</text>
+    </g>
 
-      <line x1="{c_mid[0]}" y1="{c_mid[1]}" x2="788" y2="{c_mid[1]}" stroke="{t['blue']}" stroke-opacity="0.55" stroke-width="1"/>
-      <circle cx="{c_mid[0]}" cy="{c_mid[1]}" r="2.2" fill="{t['blue']}"/>
-      <text x="795" y="{round(c_mid[1] + 3.5, 1)}" fill="{t['sky']}">AI / LLM</text>
+    <text class="r" {d(0.12)} x="45" y="162" font-family="{SERIF}" font-size="98" letter-spacing="-2.2" fill="{t['ink']}">Rio</text>
+    <text class="r" {d(0.24)} x="45" y="246" font-family="{SERIF}" font-style="italic" font-size="98" letter-spacing="-2.2" fill="url(#shine-{uid})">Sudrajat</text>
 
-      <line x1="{c_bot[0]}" y1="{c_bot[1]}" x2="788" y2="{c_bot[1]}" stroke="{t['indigo']}" stroke-opacity="0.55" stroke-width="1"/>
-      <circle cx="{c_bot[0]}" cy="{c_bot[1]}" r="2.2" fill="{t['indigo']}"/>
-      <text x="795" y="{round(c_bot[1] + 3.5, 1)}" fill="{t['indigo']}">SYSTEMS</text>
+    <g class="r" {d(0.42)} font-family="{SANS}" font-size="16.5" fill="{t['ink_soft']}">
+      <text x="48" y="290">Building production web products &amp; AI systems — from</text>
+      <text x="48" y="314">forensic DRM and LLM co-pilots to Solana DePIN.</text>
+    </g>
+
+    <g class="f" {d(0.58)}>
+      <text x="48" y="350" font-family="{MONO}" font-size="12.5" fill="{t['ink']}">anzabook.my.id</text>
+      <text class="nu" x="164" y="350" font-family="{MONO}" font-size="12.5" fill="{t['accent']}">&#8599;</text>
     </g>
     """
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" width="900" height="320" role="img" aria-labelledby="hero-title hero-desc">
-  <title id="hero-title">Rio Sudrajat — Full-Stack &amp; AI Product Engineer</title>
-  <desc id="hero-desc">Animated 3D isometric hero banner for Rio Sudrajat, a Full-Stack and AI Product Engineer based in Indonesia, building production web applications, multi-LLM co-pilots, and Solana DePIN protocols.</desc>
-  <defs>
-    <linearGradient id="bg-{mode}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="{t['card_bg']}"/>
-      <stop offset="100%" stop-color="{t['card_bg_end']}"/>
-    </linearGradient>
-    <linearGradient id="rim-{mode}" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="{t['cyan']}" stop-opacity="0.85"/>
-      <stop offset="50%" stop-color="{t['blue']}" stop-opacity="0.7"/>
-      <stop offset="100%" stop-color="{t['indigo']}" stop-opacity="0.25"/>
-    </linearGradient>
-    <radialGradient id="aura-{mode}" cx="78%" cy="48%" r="42%">
-      <stop offset="0%" stop-color="{t['sky']}" stop-opacity="{t['aura_opacity']}"/>
-      <stop offset="55%" stop-color="{t['indigo']}" stop-opacity="{round(float(t['aura_opacity']) * 0.45, 3)}"/>
-      <stop offset="100%" stop-color="{t['canvas']}" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="nameGrad-{mode}" x1="-40%" y1="0%" x2="140%" y2="0%">
-      <stop offset="0%" stop-color="{t['title_grad_1']}"/>
-      <stop offset="42%" stop-color="{t['title_grad_1']}"/>
-      <stop offset="52%" stop-color="{t['title_grad_2']}"/>
-      <stop offset="62%" stop-color="{t['title_grad_3']}"/>
-      <stop offset="100%" stop-color="{t['title_grad_1']}"/>
-      <animateTransform attributeName="gradientTransform" type="translate" from="-0.6 0" to="0.6 0" dur="6.5s" repeatCount="indefinite"/>
-    </linearGradient>
-    <linearGradient id="barGrad-{mode}" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="{t['cyan']}"/>
-      <stop offset="60%" stop-color="{t['blue']}"/>
-      <stop offset="100%" stop-color="{t['indigo']}" stop-opacity="0"/>
-    </linearGradient>
-    <clipPath id="frameClip-{mode}">
-      <rect x="1" y="1" width="898" height="318" rx="18"/>
-    </clipPath>
-  </defs>
-  <style>
-    @keyframes floatTop {{
-      0%, 100% {{ transform: translateY(0px); }}
-      50% {{ transform: translateY(-6px); }}
-    }}
-    @keyframes floatMid {{
-      0%, 100% {{ transform: translateY(0px); }}
-      50% {{ transform: translateY(-4px); }}
-    }}
-    @keyframes floatCore {{
-      0%, 100% {{ transform: translateY(0px); }}
-      50% {{ transform: translateY(-9px); }}
-    }}
-    @keyframes floatSatA {{
-      0%, 100% {{ transform: translateY(0px); }}
-      50% {{ transform: translateY(-7px); }}
-    }}
-    @keyframes floatSatB {{
-      0%, 100% {{ transform: translateY(0px); }}
-      50% {{ transform: translateY(6px); }}
-    }}
-    @keyframes pulseDot {{
-      0%, 100% {{ opacity: 1; }}
-      50% {{ opacity: 0.35; }}
-    }}
-    .tier-mid {{ animation: floatMid 5.6s ease-in-out infinite; }}
-    .tier-top {{ animation: floatTop 4.8s ease-in-out infinite; }}
-    .tier-core {{ animation: floatCore 4.2s ease-in-out infinite; }}
-    .sat-a {{ animation: floatSatA 5.0s ease-in-out infinite; }}
-    .sat-b {{ animation: floatSatB 6.2s ease-in-out infinite; }}
-    .pulse-dot {{ animation: pulseDot 2.4s ease-in-out infinite; }}
-    @media (prefers-reduced-motion: reduce) {{
-      .tier-mid, .tier-top, .tier-core, .sat-a, .sat-b, .pulse-dot {{ animation: none !important; }}
-    }}
-  </style>
+    defs = (
+        glass_surface_defs(uid, W, h, 16, t)
+        + f"""
+        <linearGradient id="shine-{uid}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="540" y2="0">
+          <stop offset="0" stop-color="{t['ink']}"/>
+          <stop offset=".42" stop-color="{t['ink']}"/>
+          <stop offset=".50" stop-color="{t['accent']}"/>
+          <stop offset=".58" stop-color="{t['ink']}"/>
+          <stop offset="1" stop-color="{t['ink']}"/>
+          <animateTransform attributeName="gradientTransform" type="translate" values="-540 0;540 0;540 0"
+            keyTimes="0;.46;1" dur="7.5s" begin="1.4s" repeatCount="indefinite"/>
+        </linearGradient>
+        """
+    )
 
-  <!-- Base Frame -->
-  <rect x="1" y="1" width="898" height="318" rx="18" fill="url(#bg-{mode})" stroke="{t['border']}" stroke-width="1.5"/>
+    body = f"<defs>{defs}</defs>" + glass_card_shell(uid, W, h, 16, t, orbs, inner)
+    return wrap_svg(
+        W,
+        h,
+        body,
+        ["serif", "serif-i", "sans", "mono"],
+        "Rio Sudrajat — Full-Stack and AI Engineer based in Indonesia, building production web products, multi-LLM co-pilots, and Solana DePIN protocols.",
+    )
 
-  <g clip-path="url(#frameClip-{mode})">
-    <!-- Ambient 3D Aura & Top Rim Light -->
-    <rect x="0" y="0" width="900" height="320" fill="url(#aura-{mode})"/>
-    <rect x="1" y="1" width="898" height="2.5" fill="url(#rim-{mode})"/>
 
-    <!-- Subtle Left-Edge Tech Dots -->
-    <g fill="{t['grid_line']}" opacity="{0.65 if mode == 'dark' else 0.9}">
-      <circle cx="24" cy="24" r="1.5"/><circle cx="36" cy="24" r="1.5"/><circle cx="48" cy="24" r="1.5"/>
-    </g>
+# ---- 2. THREE SIGNATURE EDITORIAL GLASS TILES (33.333% each, baked 12px gaps) ----
+TILE_W = W / 3 - 8  # 285.333 -> +12px total horizontal padding across 3 tiles = exact 880px
+TILE_H = 196
 
-    <!-- RIGHT COLUMN: True 3D Isometric Engineering Stack -->
-    <g>
-      {floor_grid}
-      <polygon points="{pts_str(sh)}" fill="{t['shadow_color']}" fill-opacity="{0.42 if mode == 'dark' else 0.16}"/>
-      {"".join(rails_svg)}
-      <g>{slab1}{infra_nodes}</g>
-      <g class="tier-mid">{slab2}{nn_svg}</g>
-      <g class="tier-top">{slab3}{ui_etch}</g>
-      <g class="tier-core">{core_wire}{core_cube}</g>
-      <g class="sat-a">{sat1}{sat3}</g>
-      <g class="sat-b">{sat2}</g>
-      {callouts}
-    </g>
+TILES = [
+    {
+        "slug": "shipped",
+        "label": "SHIPPED",
+        "num": "480+",
+        "word": "commits",
+        "line1": "Production TypeScript, Go & Python",
+        "line2": "delivered across the last 12 months.",
+        "variant": 1,
+        "pos": 0,
+        "delay": 0.45,
+    },
+    {
+        "slug": "flagship",
+        "label": "FLAGSHIP",
+        "num": "167",
+        "word": "spots",
+        "line1": "AnzaBook — 5-layer forensic DRM",
+        "line2": "& Indonesian literacy map (STACK 26).",
+        "variant": 2,
+        "pos": 1,
+        "delay": 0.58,
+    },
+    {
+        "slug": "systems",
+        "label": "AI & WEB3",
+        "num": "4",
+        "word": "systems",
+        "line1": "Multi-LLM co-pilots, Solana 3D",
+        "line2": "digital twins & EV DePIN protocols.",
+        "variant": 3,
+        "pos": 2,
+        "delay": 0.70,
+    },
+]
 
-    <!-- LEFT COLUMN: Identity, Value Prop & Proof Telemetry -->
-    <g>
-      <!-- Location & Role Eyebrow Pill (Neutral, No Open-To-Work Badge) -->
-      <rect x="40" y="42" width="316" height="28" rx="14" fill="{t['pill_bg']}" stroke="{t['pill_border']}" stroke-width="1"/>
-      <circle class="pulse-dot" cx="56" cy="56" r="4" fill="{t['cyan']}"/>
-      <text x="68" y="60" font-family="{FONT_MONO}" font-size="11" font-weight="600" letter-spacing="0.06em" fill="{t['pill_text']}">INDONESIA  ·  FULL-STACK &amp; AI ENGINEER</text>
 
-      <!-- Hero Name -->
-      <text x="40" y="122" font-family="{FONT_SANS}" font-size="45" font-weight="800" letter-spacing="-0.02em" fill="url(#nameGrad-{mode})">RIO SUDRAJAT</text>
-      <rect x="40" y="135" width="180" height="3" rx="1.5" fill="url(#barGrad-{mode})"/>
+def generate_tile(tile: dict, mode: str) -> str:
+    t = THEMES[mode]
+    v = tile["variant"]
+    bg = t[f"tile_{v}_bg"]
+    orb = t[f"tile_{v}_orb"]
+    fg = t[f"tile_{v}_fg"]
+    rim = t[f"tile_{v}_rim"]
+    uid = f"tile-{tile['slug']}-{mode}"
 
-      <!-- Crisp 2-Line Engineering Narrative -->
-      <text x="40" y="168" font-family="{FONT_SANS}" font-size="15.5" font-weight="500" fill="{t['text_secondary']}">Building production web products &amp; AI systems — from 5-layer</text>
-      <text x="40" y="191" font-family="{FONT_SANS}" font-size="15.5" font-weight="500" fill="{t['text_secondary']}">forensic DRM and multi-LLM co-pilots to Solana DePIN protocols.</text>
+    # Subtle glassmorphism inside colored Asah editorial tile
+    rim_op = "0.28" if (mode == "dark" or v != 3) else "0.90"
+    border_stroke_op = "0.14" if v != 3 else ("0.18" if mode == "dark" else "0.10")
+    orb_op = "0.35" if v == 1 else ("0.28" if v == 2 else ("0.12" if mode == "dark" else "0.13"))
 
-      <!-- 3 Proof Telemetry Chips -->
-      <g>
-        <!-- Chip 1 -->
-        <rect x="40" y="222" width="144" height="58" rx="11" fill="{t['chip_bg']}" stroke="{t['chip_border']}" stroke-width="1"/>
-        <text x="54" y="246" font-family="{FONT_SANS}" font-size="17" font-weight="700" fill="{t['text_primary']}">480+</text>
-        <text x="54" y="266" font-family="{FONT_MONO}" font-size="10" fill="{t['text_muted']}">12-MO CONTRIBUTIONS</text>
-
-        <!-- Chip 2 -->
-        <rect x="195" y="222" width="160" height="58" rx="11" fill="{t['chip_bg']}" stroke="{t['chip_border']}" stroke-width="1"/>
-        <text x="209" y="246" font-family="{FONT_SANS}" font-size="15.2" font-weight="700" fill="{t['sky']}">34 PRs · 32 Issues</text>
-        <text x="209" y="266" font-family="{FONT_MONO}" font-size="10" fill="{t['text_muted']}">TRACKED DELIVERY</text>
-
-        <!-- Chip 3 -->
-        <rect x="366" y="222" width="154" height="58" rx="11" fill="{t['chip_bg']}" stroke="{t['chip_border']}" stroke-width="1"/>
-        <text x="380" y="246" font-family="{FONT_SANS}" font-size="15.2" font-weight="700" fill="{t['indigo']}">TS · Go · Python</text>
-        <text x="380" y="266" font-family="{FONT_MONO}" font-size="10" fill="{t['text_muted']}">PRODUCTION STACK</text>
+    body = f"""
+    <defs>
+      <clipPath id="tc-{uid}"><rect x="0.75" y="0.75" width="{TILE_W - 1.5:.2f}" height="{TILE_H - 1.5:.2f}" rx="14"/></clipPath>
+      <filter id="tb-{uid}" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="34"/></filter>
+      <linearGradient id="tg-{uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="{0.14 if v != 3 else (0.06 if mode == 'dark' else 0.55)}"/>
+        <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="tr-{uid}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="{rim}" stop-opacity="{rim_op}"/>
+        <stop offset="100%" stop-color="{fg}" stop-opacity="{border_stroke_op}"/>
+      </linearGradient>
+      <linearGradient id="sh-{uid}" x1="0" x2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+        <stop offset=".5" stop-color="#fff" stop-opacity="{0.22 if v != 3 else 0.35}"/>
+        <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <g clip-path="url(#tc-{uid})">
+      <rect width="{TILE_W:.2f}" height="{TILE_H}" fill="{bg}"/>
+      <g filter="url(#tb-{uid})">
+        <circle cx="{TILE_W - 24:.1f}" cy="24" r="90" fill="{orb}" fill-opacity="{orb_op}"/>
+      </g>
+      <rect width="{TILE_W:.2f}" height="{TILE_H}" fill="url(#tg-{uid})"/>
+      <rect class="sh" style="animation-delay:{tile['delay'] + 1.8:.2f}s" x="0" y="-20" width="82" height="{TILE_H + 40}" fill="url(#sh-{uid})" transform="translate(-280 0)"/>
+      <text class="f" {d(tile['delay'])} x="24" y="38" font-family="{MONO}" font-size="11.5" letter-spacing="1.2" fill="{fg}" opacity="0.78">{escape(tile['label'])}</text>
+      <text class="n" x="{TILE_W - 26:.1f}" y="38" text-anchor="end" font-family="{MONO}" font-size="14" fill="{fg}" opacity="0.82">&#8594;</text>
+      <text class="r" {d(tile['delay'] + 0.12)} x="22" y="104" font-family="{SERIF}" font-size="42" fill="{fg}">{escape(tile['num'])} <tspan font-style="italic">{escape(tile['word'])}</tspan></text>
+      <g class="r" {d(tile['delay'] + 0.24)} font-family="{SANS}" font-size="13.5" fill="{fg}" opacity="0.86">
+        <text x="24" y="144">{escape(tile['line1'])}</text>
+        <text x="24" y="164">{escape(tile['line2'])}</text>
       </g>
     </g>
-  </g>
-</svg>
-"""
+    <rect x="0.75" y="0.75" width="{TILE_W - 1.5:.2f}" height="{TILE_H - 1.5:.2f}" rx="14" fill="none" stroke="url(#tr-{uid})" stroke-width="1.2"/>
+    """
+    pos = tile["pos"]
+    return wrap_svg(
+        TILE_W,
+        TILE_H,
+        body,
+        ["serif", "serif-i", "sans", "mono"],
+        f"{tile['label']}: {tile['num']} {tile['word']}. {tile['line1']} {tile['line2']}",
+        left=4 * pos,
+        right=8 - 4 * pos,
+    )
 
 
-def card_emblem(kind: str, t: dict) -> str:
-    """Return a unique mini 3D isometric sculpture anchored in the card's top-right corner."""
-    ox, oy, sc = 378.0, 56.0, 12.5
-    if kind == "anzabook":
-        # Layered floating digital book slabs + hovering cyan forensic DRM prism
+# ---- 3. MINIMALIST EDITORIAL SECTION HEADERS ----
+def generate_section_title(slug: str, plain: str, italic: str, mode: str) -> str:
+    t = THEMES[mode]
+    body = (
+        f'<text class="r" {d(0.15)} x="2" y="42" font-family="{SERIF}" font-size="34" fill="{t["page_fg"]}">'
+        f'{escape(plain)} <tspan font-style="italic" fill="{t["page_accent"]}">{escape(italic)}</tspan></text>'
+    )
+    return wrap_svg(W, 56, body, ["serif", "serif-i"], f"{plain} {italic}", bottom=4)
+
+
+# ---- 4. FOUR CLEAN GLASSMORPHIC PROJECT CARDS WITH 3D ISOMETRIC EMBLEMS (2x2, 50% each) ----
+CARD_W = (W - GAP) / 2  # 434px each -> left=0,right=6 and left=6,right=0 -> exact 12px gutter!
+CARD_H = 190
+
+
+def project_emblem_3d(slug: str, t: dict) -> str:
+    """Rio's approved 3D isometric emblems, re-skinned in Asah Cobalt + Warm Ivory + Midnight Glass."""
+    ox, oy, sc = 384.0, 44.0, 10.6
+    if slug == "anzabook":
         return (
-            iso_box(0.0, 0.0, 0.0, 2.2, 1.7, 0.24, ox, oy, sc, t["slab_infra"], opacity=0.95, stroke_width=0.65)
-            + iso_box(0.1, 0.1, 0.45, 2.0, 1.5, 0.24, ox, oy, sc, t["slab_ai"], opacity=0.92, stroke_width=0.65)
-            + f'<g class="emblem-float">'
-            + iso_box(0.2, 0.2, 0.92, 1.8, 1.3, 0.24, ox, oy, sc, t["slab_web"], opacity=0.92, stroke_width=0.65)
-            + iso_box(0.75, 0.55, 1.48, 0.72, 0.72, 0.72, ox, oy, sc, t["cube_core"], opacity=0.96, stroke_width=0.7)
+            iso_box(0.0, 0.0, 0.0, 2.1, 1.65, 0.24, ox, oy, sc, t["slab_base"], opacity=0.94, stroke_width=0.65)
+            + iso_box(0.1, 0.1, 0.44, 1.9, 1.45, 0.24, ox, oy, sc, t["slab_cobalt"], opacity=0.88, stroke_width=0.65)
+            + '<g class="t-mini">'
+            + iso_box(0.2, 0.2, 0.90, 1.7, 1.25, 0.24, ox, oy, sc, t["slab_ivory"], opacity=0.92, stroke_width=0.65)
+            + iso_box(0.70, 0.50, 1.42, 0.68, 0.68, 0.68, ox, oy, sc, t["core_crystal"], opacity=0.95, stroke_width=0.7)
             + "</g>"
         )
-    if kind == "clarafin":
-        # Fintech ledger bars + hovering AI multi-LLM core prism
+    if slug == "clarafin":
         return (
-            iso_box(0.0, 0.0, 0.0, 2.3, 2.0, 0.22, ox, oy, sc, t["slab_infra"], opacity=0.95, stroke_width=0.65)
-            + iso_box(0.25, 0.25, 0.22, 0.52, 0.52, 0.75, ox, oy, sc, t["slab_web"], opacity=0.92, stroke_width=0.65)
-            + iso_box(0.92, 0.25, 0.22, 0.52, 0.52, 1.15, ox, oy, sc, t["slab_ai"], opacity=0.94, stroke_width=0.65)
-            + iso_box(1.58, 0.25, 0.22, 0.52, 0.52, 1.55, ox, oy, sc, t["accent_emerald"], opacity=0.95, stroke_width=0.65)
-            + f'<g class="emblem-float">'
-            + iso_box(0.7, 1.1, 1.25, 0.72, 0.72, 0.72, ox, oy, sc, t["accent_indigo"], opacity=0.95, stroke_width=0.7)
+            iso_box(0.0, 0.0, 0.0, 2.2, 1.9, 0.22, ox, oy, sc, t["slab_base"], opacity=0.94, stroke_width=0.65)
+            + iso_box(0.22, 0.22, 0.22, 0.50, 0.50, 0.72, ox, oy, sc, t["slab_ivory"], opacity=0.92, stroke_width=0.65)
+            + iso_box(0.86, 0.22, 0.22, 0.50, 0.50, 1.12, ox, oy, sc, t["slab_cobalt"], opacity=0.92, stroke_width=0.65)
+            + iso_box(1.50, 0.22, 0.22, 0.50, 0.50, 1.50, ox, oy, sc, t["core_crystal"], opacity=0.94, stroke_width=0.65)
+            + '<g class="t-mini">'
+            + iso_box(0.66, 1.05, 1.20, 0.68, 0.68, 0.68, ox, oy, sc, t["slab_cobalt"], opacity=0.94, stroke_width=0.7)
             + "</g>"
         )
-    if kind == "nocid":
-        # 3D Digital Twin nested wireframe cube + glowing inner solid core
+    if slug == "nocid":
         return (
-            iso_box(0.0, 0.0, 0.0, 2.2, 2.2, 0.2, ox, oy, sc, t["slab_infra"], opacity=0.92, stroke_width=0.65)
-            + iso_wire_box(0.25, 0.25, 0.42, 1.7, 1.7, 1.65, ox, oy, sc, t["cyan"], stroke_width=1.0, opacity=0.85, dash="3 2")
-            + f'<g class="emblem-float">'
-            + iso_box(0.68, 0.68, 0.85, 0.86, 0.86, 0.86, ox, oy, sc, t["accent_indigo"], opacity=0.96, stroke_width=0.75)
+            iso_box(0.0, 0.0, 0.0, 2.1, 2.1, 0.20, ox, oy, sc, t["slab_base"], opacity=0.92, stroke_width=0.65)
+            + iso_wire_box(0.22, 0.22, 0.40, 1.65, 1.65, 1.58, ox, oy, sc, t["wire_color"], stroke_width=0.95, opacity=0.72)
+            + '<g class="t-mini">'
+            + iso_box(0.64, 0.64, 0.80, 0.82, 0.82, 0.82, ox, oy, sc, t["slab_cobalt"], opacity=0.94, stroke_width=0.72)
             + "</g>"
         )
-    # nemesis: Four-Proof ascending DePIN telemetry pillars
     return (
-        iso_box(0.0, 0.0, 0.0, 2.3, 2.3, 0.2, ox, oy, sc, t["slab_infra"], opacity=0.95, stroke_width=0.65)
-        + iso_box(0.22, 0.22, 0.2, 0.72, 0.72, 0.68, ox, oy, sc, t["slab_infra"], opacity=0.95, stroke_width=0.65)
-        + iso_box(1.25, 0.22, 0.2, 0.72, 0.72, 1.08, ox, oy, sc, t["slab_ai"], opacity=0.94, stroke_width=0.65)
-        + iso_box(0.22, 1.25, 0.2, 0.72, 0.72, 1.32, ox, oy, sc, t["slab_web"], opacity=0.94, stroke_width=0.65)
-        + f'<g class="emblem-float">'
-        + iso_box(1.25, 1.25, 0.45, 0.72, 0.72, 1.62, ox, oy, sc, t["cube_core"], opacity=0.96, stroke_width=0.72)
+        iso_box(0.0, 0.0, 0.0, 2.2, 2.2, 0.20, ox, oy, sc, t["slab_base"], opacity=0.94, stroke_width=0.65)
+        + iso_box(0.20, 0.20, 0.20, 0.70, 0.70, 0.62, ox, oy, sc, t["slab_base"], opacity=0.94, stroke_width=0.65)
+        + iso_box(1.20, 0.20, 0.20, 0.70, 0.70, 1.02, ox, oy, sc, t["slab_ivory"], opacity=0.94, stroke_width=0.65)
+        + iso_box(0.20, 1.20, 0.20, 0.70, 0.70, 1.28, ox, oy, sc, t["slab_cobalt"], opacity=0.92, stroke_width=0.65)
+        + '<g class="t-mini">'
+        + iso_box(1.20, 1.20, 0.42, 0.70, 0.70, 1.56, ox, oy, sc, t["core_crystal"], opacity=0.95, stroke_width=0.72)
         + "</g>"
     )
 
@@ -534,317 +679,167 @@ def card_emblem(kind: str, t: dict) -> str:
 PROJECTS = [
     {
         "slug": "anzabook",
-        "num": "01",
+        "col": 0,
         "title": "AnzaBook",
-        "badge": "LIVE · STACK 2026 GDGoC ITB",
-        "is_live": True,
-        "line1": "Digital publishing & literacy platform with 5-layer forensic DRM",
-        "line2": "(Unicode steganography), atomic RSVP & 167 reading spots.",
-        "tags": ["TypeScript", "Next.js", "PostgreSQL", "MapLibre"],
-        "footer": "anzabook.my.id",
-        "accent_key": "cyan",
+        "line1": "Digital publishing platform with 5-layer forensic",
+        "line2": "DRM, atomic RSVP & 167 Indonesian reading spots.",
+        "meta": "TypeScript  ·  Next.js  ·  PostgreSQL  ·  anzabook.my.id",
+        "live": True,
+        "delay": 0.25,
     },
     {
         "slug": "clarafin",
-        "num": "02",
+        "col": 1,
         "title": "Clarafin & Clarafin AI",
-        "badge": "FINTECH ECOSYSTEM · MULTI-LLM",
-        "is_live": False,
-        "line1": "Personal finance suite (Go, Flutter, Xendit QRIS escrow) paired",
-        "line2": "with a multi-LLM co-pilot (Gemini / Groq / Grok) & fallback.",
-        "tags": ["Go", "Flutter", "Python", "LangChain"],
-        "footer": "RioSudrajat/Clarafin",
-        "accent_key": "blue",
+        "line1": "Personal finance suite (Go, Flutter, QRIS escrow)",
+        "line2": "with a multi-LLM co-pilot (Gemini, Groq, Grok).",
+        "meta": "Go  ·  Flutter  ·  Python  ·  LangChain",
+        "live": False,
+        "delay": 0.35,
     },
     {
         "slug": "nocid",
-        "num": "03",
+        "col": 0,
         "title": "NOC-ID",
-        "badge": "3D DIGITAL TWIN · SOLANA",
-        "is_live": False,
-        "line1": "Verifiable vehicle identity network & 3D digital twin powered",
-        "line2": "by Metaplex cNFTs, signed workshop proofs & PostgreSQL.",
-        "tags": ["TypeScript", "Rust", "Python", "Solana"],
-        "footer": "RioSudrajat/NOC-ID",
-        "accent_key": "indigo",
+        "line1": "Verifiable vehicle identity & 3D digital twin on",
+        "line2": "Solana with Metaplex cNFTs & workshop proofs.",
+        "meta": "TypeScript  ·  Rust  ·  Python  ·  Solana",
+        "live": False,
+        "delay": 0.45,
     },
     {
         "slug": "nemesis",
-        "num": "04",
+        "col": 1,
         "title": "Nemesis Protocol",
-        "badge": "LIVE · SOLANA DEPIN · ★ 2",
-        "is_live": True,
-        "line1": "Solana DePIN financing protocol turning Indonesian EV fleets",
-        "line2": "into telemetry-verified on-chain assets via Four-Proof checks.",
-        "tags": ["TypeScript", "Solana", "DePIN", "Web3"],
-        "footer": "nemesis-protocol.vercel.app",
-        "accent_key": "sky",
+        "line1": "Solana DePIN protocol turning EV fleets into",
+        "line2": "telemetry-verified on-chain financing products.",
+        "meta": "TypeScript  ·  Solana DePIN  ·  ★ 2  ·  live",
+        "live": True,
+        "delay": 0.55,
     },
 ]
 
 
 def generate_project_card(proj: dict, mode: str) -> str:
     t = THEMES[mode]
-    accent = t[proj["accent_key"]]
-    is_live = proj["is_live"]
-    badge_bg = t["badge_live_bg"] if is_live else t["badge_tech_bg"]
-    badge_border = t["badge_live_border"] if is_live else t["badge_tech_border"]
-    badge_text = t["badge_live_text"] if is_live else t["badge_tech_text"]
-    dot_color = t["emerald"] if is_live else accent
+    uid = f"proj-{proj['slug']}-{mode}"
+    col = proj["col"]
 
-    # Estimate badge width cleanly
-    badge_w = max(130, len(proj["badge"]) * 6.5 + 32)
+    # Subtle glassmorphism orbs (soft Asah cobalt near emblem, warm ivory on left)
+    orbs = (
+        f'<circle cx="385" cy="48" r="95" fill="{t["orb_blue"]}" fill-opacity="{t["orb_blue_op"]}"/>'
+        f'<circle cx="70" cy="175" r="85" fill="{t["orb_warm"]}" fill-opacity="{t["orb_warm_op"]}"/>'
+    )
 
-    # Render tech pills row
-    pills_svg = []
-    px = 24
-    for tag in proj["tags"]:
-        tw = max(56, len(tag) * 6.9 + 20)
-        pills_svg.append(
-            f'<rect x="{px}" y="140" width="{round(tw, 1)}" height="23" rx="6" fill="{t["chip_bg"]}" stroke="{t["chip_border"]}" stroke-width="0.9"/>'
-            f'<text x="{round(px + tw / 2, 1)}" y="155" text-anchor="middle" font-family="{FONT_MONO}" font-size="10.2" font-weight="600" fill="{t["text_secondary"]}">{escape(tag)}</text>'
-        )
-        px += tw + 7
+    inner = f"""
+    <!-- Clean 3D Isometric Emblem (Top Right) -->
+    {project_emblem_3d(proj['slug'], t)}
 
-    # Subtle isometric corner blueprint texture
-    corner_grid = iso_grid(3, 3, 0, 385, 18, 13.0, t["grid_hi"] if mode == "dark" else t["grid_line"], opacity=0.14 if mode == "dark" else 0.65)
-    uid = f"{proj['slug']}-{mode}"
+    <!-- Clean Editorial Content (AviVashishta29 Style: ZERO Pills, ZERO Badges) -->
+    <g class="r" {d(proj['delay'])}>
+      <rect x="26" y="32" width="8" height="8" rx="2" fill="{t['accent']}"/>
+      <text x="43" y="41" font-family="{SANS}" font-weight="600" font-size="18.5" letter-spacing="-0.01em" fill="{t['ink']}">{escape(proj['title'])}</text>
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 216" width="440" height="216" role="img" aria-labelledby="t-{uid} d-{uid}">
-  <title id="t-{uid}">{escape(proj['title'])} — Featured Project</title>
-  <desc id="d-{uid}">{escape(proj['line1'] + ' ' + proj['line2'])}</desc>
-  <defs>
-    <linearGradient id="cbg-{uid}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="{t['card_bg']}"/>
-      <stop offset="100%" stop-color="{t['card_bg_end']}"/>
-    </linearGradient>
-    <linearGradient id="crim-{uid}" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="{accent}" stop-opacity="0.9"/>
-      <stop offset="70%" stop-color="{t['indigo']}" stop-opacity="0.4"/>
-      <stop offset="100%" stop-color="{t['border']}" stop-opacity="0"/>
-    </linearGradient>
-    <clipPath id="cclip-{uid}">
-      <rect x="1" y="1" width="438" height="214" rx="14"/>
-    </clipPath>
-  </defs>
-  <style>
-    @keyframes emblemFloat {{
-      0%, 100% {{ transform: translateY(0px); }}
-      50% {{ transform: translateY(-4px); }}
-    }}
-    @keyframes livePulse {{
-      0%, 100% {{ opacity: 1; }}
-      50% {{ opacity: 0.35; }}
-    }}
-    .emblem-float {{ animation: emblemFloat 4.6s ease-in-out infinite; }}
-    .live-dot {{ animation: livePulse 2.2s ease-in-out infinite; }}
-    @media (prefers-reduced-motion: reduce) {{
-      .emblem-float, .live-dot {{ animation: none !important; }}
-    }}
-  </style>
+      <text x="26" y="90" font-family="{SANS}" font-size="13.5" fill="{t['ink_soft']}">{escape(proj['line1'])}</text>
+      <text x="26" y="111" font-family="{SANS}" font-size="13.5" fill="{t['ink_soft']}">{escape(proj['line2'])}</text>
 
-  <rect x="1" y="1" width="438" height="214" rx="14" fill="url(#cbg-{uid})" stroke="{t['border']}" stroke-width="1.4"/>
-  <g clip-path="url(#cclip-{uid})">
-    <rect x="1" y="1" width="438" height="2.2" fill="url(#crim-{uid})"/>
-    {corner_grid}
+      <line x1="26" y1="144" x2="{CARD_W - 26:.1f}" y2="144" stroke="{t['rule']}" stroke-opacity="{t['rule_op']}" stroke-width="1"/>
+      <text x="26" y="167" font-family="{MONO}" font-size="11.2" fill="{t['muted']}">{escape(proj['meta'])}</text>
+      <text class="nu" x="{CARD_W - 26:.1f}" y="167" text-anchor="end" font-family="{MONO}" font-size="13" fill="{t['accent']}">&#8599;</text>
+    </g>
+    """
 
-    <!-- Unique 3D Isometric Emblem (Top Right) -->
-    {card_emblem(proj['slug'], t)}
-
-    <!-- Status Badge -->
-    <rect x="24" y="20" width="{round(badge_w, 1)}" height="22" rx="11" fill="{badge_bg}" stroke="{badge_border}" stroke-width="0.9"/>
-    <circle class="{'live-dot' if is_live else ''}" cx="36" cy="31" r="3.4" fill="{dot_color}"/>
-    <text x="46" y="34.5" font-family="{FONT_MONO}" font-size="9.5" font-weight="600" letter-spacing="0.04em" fill="{badge_text}">{escape(proj['badge'])}</text>
-
-    <!-- Project Title -->
-    <text x="24" y="75" font-family="{FONT_SANS}" font-size="21.5" font-weight="800" letter-spacing="-0.015em" fill="{t['text_primary']}">{escape(proj['title'])}</text>
-
-    <!-- 2-Line Proof Summary -->
-    <text x="24" y="101" font-family="{FONT_SANS}" font-size="12.3" font-weight="400" fill="{t['text_secondary']}">{escape(proj['line1'])}</text>
-    <text x="24" y="120" font-family="{FONT_SANS}" font-size="12.3" font-weight="400" fill="{t['text_secondary']}">{escape(proj['line2'])}</text>
-
-    <!-- Tech Stack Pills -->
-    {"".join(pills_svg)}
-
-    <!-- Divider & Footer CTA -->
-    <line x1="24" y1="176" x2="416" y2="176" stroke="{t['divider']}" stroke-width="1"/>
-    <text x="24" y="198" font-family="{FONT_MONO}" font-size="10.5" font-weight="600" fill="{t['text_muted']}">{proj['num']}</text>
-    <text x="48" y="198" font-family="{FONT_MONO}" font-size="11" font-weight="600" fill="{accent}">{escape(proj['footer'])}</text>
-    <text x="416" y="198" text-anchor="end" font-family="{FONT_MONO}" font-size="11" font-weight="700" fill="{accent}">EXPLORE ↗</text>
-  </g>
-</svg>
-"""
+    body = f"<defs>{glass_surface_defs(uid, CARD_W, CARD_H, 14, t)}</defs>" + glass_card_shell(uid, CARD_W, CARD_H, 14, t, orbs, inner)
+    return wrap_svg(
+        CARD_W,
+        CARD_H,
+        body,
+        ["sans", "sans-b", "mono"],
+        f"{proj['title']}: {proj['line1']} {proj['line2']}",
+        left=0 if col == 0 else GAP / 2,
+        right=GAP / 2 if col == 0 else 0,
+    )
 
 
-STACK_COLUMNS = [
-    {
-        "title": "FULL-STACK & MOBILE",
-        "palette_key": "slab_web",
-        "accent_key": "cyan",
-        "items": [
-            "TypeScript",
-            "Next.js / React",
-            "Node.js / Hapi",
-            "Flutter / Dart",
-            "Kotlin",
-            "Tailwind CSS",
-        ],
-    },
-    {
-        "title": "AI / ML & AGENTS",
-        "palette_key": "slab_ai",
-        "accent_key": "blue",
-        "items": [
-            "Python",
-            "LangChain",
-            "Gemini · Groq · Grok",
-            "PyTorch / TensorFlow",
-            "Scikit-learn / Pandas",
-            "Streamlit",
-        ],
-    },
-    {
-        "title": "SYSTEMS & WEB3",
-        "palette_key": "accent_indigo",
-        "accent_key": "indigo",
-        "items": [
-            "Go",
-            "Rust",
-            "Solana / Metaplex",
-            "Solidity / Hardhat",
-            "Java / C++",
-            "Laravel / PHP",
-        ],
-    },
-    {
-        "title": "DATA & INFRA",
-        "palette_key": "accent_emerald",
-        "accent_key": "emerald",
-        "items": [
-            "PostgreSQL",
-            "Drizzle ORM",
-            "Docker",
-            "Vercel",
-            "GitHub Actions",
-            "MapLibre / IPFS",
-        ],
-    },
+# ---- 5. CLEAN GLASSMORPHIC CORE STACK CARD (ZERO PILL SOUP!) ----
+STACK_COLS = [
+    ("FULL-STACK", "slab_cobalt", ["TypeScript · JavaScript", "Next.js · React · Tailwind", "Node.js · Hapi", "Flutter · Dart · Kotlin"]),
+    ("AI & ML", "core_crystal", ["Python · LangChain", "Gemini · Groq · Grok", "PyTorch · TensorFlow", "Scikit-learn · Streamlit"]),
+    ("SYSTEMS & WEB3", "slab_base", ["Go · Rust", "Solana · Metaplex cNFT", "Solidity · Hardhat", "Java · C++ · Laravel"]),
+    ("INFRASTRUCTURE", "slab_cobalt", ["PostgreSQL · Drizzle", "Docker · Linux", "Vercel · GitHub Actions", "MapLibre · IPFS"]),
 ]
 
 
 def generate_stack(mode: str) -> str:
     t = THEMES[mode]
+    h = 198
+    uid = f"stack-{mode}"
+    col_w = (W - 64) / 4  # 204px per column with 32px outer margins
+
+    orbs = (
+        f'<circle cx="150" cy="30" r="120" fill="{t["orb_warm"]}" fill-opacity="{t["orb_warm_op"]}"/>'
+        f'<circle cx="740" cy="170" r="135" fill="{t["orb_blue"]}" fill-opacity="{t["orb_blue_op"]}"/>'
+    )
+
     cols_svg = []
-    col_w = 204
-    gap = 12
-    start_x = 24
-
-    for idx, col in enumerate(STACK_COLUMNS):
-        cx = start_x + idx * (col_w + gap)
-        accent = t[col["accent_key"]]
-        # Mini 3D isometric cube emblem per domain
-        mini_cube = iso_box(0, 0, 0, 1.0, 1.0, 1.0, cx + 19, 41, 8.2, t[col["palette_key"]], opacity=0.96, stroke_width=0.6)
-        items_svg = []
-        for j, item in enumerate(col["items"]):
-            iy = 72 + j * 24
-            items_svg.append(
-                f'<rect x="{cx + 10}" y="{iy - 13}" width="{col_w - 20}" height="20" rx="5" fill="{t["chip_bg"]}" stroke="{t["chip_border"]}" stroke-width="0.75"/>'
-                f'<circle cx="{cx + 21}" cy="{iy - 3}" r="2.4" fill="{accent}"/>'
-                f'<text x="{cx + 31}" y="{iy + 0.5}" font-family="{FONT_MONO}" font-size="10.4" font-weight="500" fill="{t["text_primary"]}">{escape(item)}</text>'
+    for idx, (heading, pal_key, items) in enumerate(STACK_COLS):
+        cx = 32 + idx * col_w
+        if idx > 0:
+            cols_svg.append(
+                f'<line x1="{cx - 10:.1f}" y1="28" x2="{cx - 10:.1f}" y2="{h - 28}" '
+                f'stroke="{t["rule"]}" stroke-opacity="{t["rule_op"]}" stroke-width="1"/>'
             )
-
+        mini_cube = iso_box(0, 0, 0, 1.0, 1.0, 1.0, cx + 10, 42, 7.2, t[pal_key], opacity=0.95, stroke_width=0.55)
+        rows = "".join(
+            f'<text x="{cx + 2:.1f}" y="{84 + j * 25}" font-family="{SANS}" font-size="13.5" fill="{t["ink_soft"]}">{escape(item)}</text>'
+            for j, item in enumerate(items)
+        )
         cols_svg.append(
-            f'<g>'
-            f'<rect x="{cx}" y="18" width="{col_w}" height="196" rx="12" fill="{t["card_bg_end"]}" stroke="{t["border"]}" stroke-width="1.1"/>'
+            f'<g class="r" {d(0.2 + idx * 0.08)}>'
             f'{mini_cube}'
-            f'<text x="{cx + 35}" y="42" font-family="{FONT_MONO}" font-size="10" font-weight="700" letter-spacing="0.05em" fill="{accent}">{escape(col["title"])}</text>'
-            f'<line x1="{cx + 10}" y1="53" x2="{cx + col_w - 10}" y2="53" stroke="{t["divider"]}" stroke-width="0.9"/>'
-            f'{"".join(items_svg)}'
+            f'<text x="{cx + 25:.1f}" y="43" font-family="{MONO}" font-size="11" letter-spacing="1.0" fill="{t["ink"]}">{escape(heading)}</text>'
+            f'{rows}'
             f'</g>'
         )
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 232" width="900" height="232" role="img" aria-labelledby="stack-title-{mode} stack-desc-{mode}">
-  <title id="stack-title-{mode}">Rio Sudrajat — Curated Engineering Stack</title>
-  <desc id="stack-desc-{mode}">Four-domain engineering stack covering Full-Stack and Mobile, AI/ML and Agents, Systems and Web3, and Data and Infrastructure.</desc>
-  <defs>
-    <linearGradient id="sbg-{mode}" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="{t['card_bg']}"/>
-      <stop offset="100%" stop-color="{t['card_bg_end']}"/>
-    </linearGradient>
-    <linearGradient id="srim-{mode}" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="{t['cyan']}" stop-opacity="0.7"/>
-      <stop offset="50%" stop-color="{t['blue']}" stop-opacity="0.5"/>
-      <stop offset="100%" stop-color="{t['indigo']}" stop-opacity="0.4"/>
-    </linearGradient>
-    <clipPath id="sclip-{mode}">
-      <rect x="1" y="1" width="898" height="230" rx="16"/>
-    </clipPath>
-  </defs>
-  <rect x="1" y="1" width="898" height="230" rx="16" fill="url(#sbg-{mode})" stroke="{t['border']}" stroke-width="1.4"/>
-  <g clip-path="url(#sclip-{mode})">
-    <rect x="1" y="1" width="898" height="2" fill="url(#srim-{mode})"/>
-    {"".join(cols_svg)}
-  </g>
-</svg>
-"""
-
-
-BUTTONS = [
-    {"slug": "linkedin", "label": "LINKEDIN", "sub": "Rio Sudrajat", "w": 200, "accent": "blue", "palette": "slab_ai"},
-    {"slug": "email", "label": "EMAIL", "sub": "riosudrajat77@gmail.com", "w": 256, "accent": "cyan", "palette": "slab_web"},
-    {"slug": "flagship", "label": "LIVE FLAGSHIP", "sub": "anzabook.my.id ↗", "w": 218, "accent": "emerald", "palette": "accent_emerald"},
-]
-
-
-def generate_button(btn: dict, mode: str) -> str:
-    t = THEMES[mode]
-    w = btn["w"]
-    h = 44
-    accent = t[btn["accent"]]
-    uid = f"btn-{btn['slug']}-{mode}"
-    cube = iso_box(0, 0, 0, 1.0, 1.0, 1.0, 22, 26, 7.2, t[btn["palette"]], opacity=0.96, stroke_width=0.55)
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{escape(btn['label'] + ': ' + btn['sub'])}">
-  <title>{escape(btn['label'])} — {escape(btn['sub'])}</title>
-  <defs>
-    <clipPath id="clip-{uid}">
-      <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="10"/>
-    </clipPath>
-  </defs>
-  <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="10" fill="{t['card_bg']}" stroke="{t['chip_border']}" stroke-width="1.2"/>
-  <g clip-path="url(#clip-{uid})">
-    <rect x="1" y="1" width="{w - 2}" height="2.2" fill="{accent}" opacity="0.82"/>
-    {cube}
-    <text x="38" y="18" font-family="{FONT_MONO}" font-size="8.6" font-weight="700" letter-spacing="0.08em" fill="{accent}">{escape(btn['label'])}</text>
-    <text x="38" y="33" font-family="{FONT_SANS}" font-size="12.4" font-weight="600" fill="{t['text_primary']}">{escape(btn['sub'])}</text>
-  </g>
-</svg>
-"""
+    body = f"<defs>{glass_surface_defs(uid, W, h, 14, t)}</defs>" + glass_card_shell(uid, W, h, 14, t, orbs, "".join(cols_svg))
+    return wrap_svg(
+        W,
+        h,
+        body,
+        ["sans", "mono"],
+        "Core Engineering Stack: Full-Stack (TypeScript, Next.js, Node.js, Flutter, Kotlin), AI & ML (Python, LangChain, Gemini/Groq/Grok, PyTorch, TensorFlow), Systems & Web3 (Go, Rust, Solana, Solidity, Java, C++), Infrastructure (PostgreSQL, Drizzle, Docker, Vercel, GitHub Actions).",
+        bottom=8,
+    )
 
 
 def main() -> None:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-    generated = []
 
+    # Remove deprecated button SVGs from v1 if present
+    for old in ASSETS_DIR.glob("btn-*.svg"):
+        old.unlink()
+
+    written: list[Path] = []
     for mode in ("dark", "light"):
-        hero_path = ASSETS_DIR / f"hero-{mode}.svg"
-        hero_path.write_text(generate_hero(mode), encoding="utf-8")
-        generated.append(hero_path)
-
-        stack_path = ASSETS_DIR / f"stack-{mode}.svg"
-        stack_path.write_text(generate_stack(mode), encoding="utf-8")
-        generated.append(stack_path)
-
+        outputs = {
+            f"hero-{mode}.svg": generate_hero(mode),
+            f"stack-{mode}.svg": generate_stack(mode),
+            f"title-work-{mode}.svg": generate_section_title("work", "Selected", "work", mode),
+            f"title-activity-{mode}.svg": generate_section_title("activity", "3D", "activity", mode),
+            f"title-stack-{mode}.svg": generate_section_title("stack", "Core", "stack", mode),
+        }
+        for tile in TILES:
+            outputs[f"tile-{tile['slug']}-{mode}.svg"] = generate_tile(tile, mode)
         for proj in PROJECTS:
-            card_path = ASSETS_DIR / f"card-{proj['slug']}-{mode}.svg"
-            card_path.write_text(generate_project_card(proj, mode), encoding="utf-8")
-            generated.append(card_path)
+            outputs[f"card-{proj['slug']}-{mode}.svg"] = generate_project_card(proj, mode)
 
-        for btn in BUTTONS:
-            btn_path = ASSETS_DIR / f"btn-{btn['slug']}-{mode}.svg"
-            btn_path.write_text(generate_button(btn, mode), encoding="utf-8")
-            generated.append(btn_path)
+        for name, content in outputs.items():
+            p = ASSETS_DIR / name
+            p.write_text(content, encoding="utf-8")
+            written.append(p)
 
-    for p in generated:
+    for p in written:
         print(f"Generated {p.relative_to(ROOT)} ({p.stat().st_size:,} bytes)")
 
 
